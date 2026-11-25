@@ -262,7 +262,7 @@
                     "Asset"
                 ],
                 "summary": "Get asset details",
-                "description": "Returns a single asset by id, including its template `category`, identification\n(manufacturer, model, serial number), and service/guarantee dates.\n\nUse `listAssets` for discovery when the id is unknown. The `roomId` / `objectId` FKs\nlink back to `getRoom` / `getObject`.",
+                "description": "Returns a single asset by id, including its template `category`, identification\n(manufacturer, model, serial number), and service/guarantee dates.\n\nUse `listAssets` for discovery when the id is unknown. The `roomId` FK links back to\n`getRoom`; `objectId` and `buildingId` are null for an asset in a shared room.",
                 "operationId": "getAsset",
                 "parameters": [
                     {
@@ -350,7 +350,7 @@
                     "Asset"
                 ],
                 "summary": "List assets",
-                "description": "Returns the assets (equipment/installations) of rental objects reachable for the\nselected `{mode}`. Each asset carries `roomId` and `objectId` FKs that resolve via\n`getRoom` and `getObject`.\n\nScope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or\n`filter[propertyId]`; use `q` to search across name, manufacturer, model and serial number.",
+                "description": "Returns the assets (equipment/installations) reachable for the selected `{mode}`, in rooms\nof rental objects or in shared rooms on a building or property. Each asset carries `roomId`,\n`propertyId`, `buildingId` and `objectId` FKs; the last two are null for the wider locations.\n\nScope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or\n`filter[propertyId]`; use `q` to search across name, manufacturer, model and serial number.",
                 "operationId": "listAssets",
                 "parameters": [
                     {
@@ -3866,7 +3866,7 @@
                     "Room"
                 ],
                 "summary": "Get room details",
-                "description": "Returns a single room by id, including its template `category` and `area`.\n\nUse `listRooms` for discovery when the id is unknown. The `objectId` FK links back to `getObject`.",
+                "description": "Returns a single room by id, including its template `category` and `area`.\n\nUse `listRooms` for discovery when the id is unknown. A room sits on an object, a building or the\nproperty itself: `objectId` and `buildingId` are null for the wider locations.",
                 "operationId": "getRoom",
                 "parameters": [
                     {
@@ -3954,7 +3954,7 @@
                     "Room"
                 ],
                 "summary": "List rooms",
-                "description": "Returns the rooms of rental objects reachable for the selected `{mode}`. Each room\ncarries an `objectId` FK that resolves via `getObject`.\n\nScope with `filter[objectId]`, `filter[buildingId]`, or `filter[propertyId]`; use `q`\nto search by room name.",
+                "description": "Returns the rooms reachable for the selected `{mode}`: rooms of rental objects and shared\nrooms on a building or the property itself. Each room carries `propertyId`, `buildingId`\nand `objectId` FKs; the last two are null for the wider locations.\n\nScope with `filter[objectId]`, `filter[buildingId]`, or `filter[propertyId]`; use `q`\nto search by room name.",
                 "operationId": "listRooms",
                 "parameters": [
                     {
@@ -6385,7 +6385,7 @@
                 "required": [
                     "id",
                     "roomId",
-                    "objectId",
+                    "propertyId",
                     "name"
                 ],
                 "properties": {
@@ -6397,10 +6397,22 @@
                         "type": "integer",
                         "example": 301
                     },
-                    "objectId": {
-                        "description": "FK to the rental object this asset belongs to. Resolve via `getObject`.",
+                    "propertyId": {
+                        "description": "FK to the property of the asset's room. Resolve via `getProperty`.",
                         "type": "integer",
-                        "example": 789
+                        "example": 12
+                    },
+                    "buildingId": {
+                        "description": "FK to the building of the asset's room. Null when the room is on the property itself. Resolve via `getBuilding`.",
+                        "type": "integer",
+                        "example": 34,
+                        "nullable": true
+                    },
+                    "objectId": {
+                        "description": "FK to the rental object of the asset's room. Null when the room is on a building or property. Resolve via `getObject`.",
+                        "type": "integer",
+                        "example": 789,
+                        "nullable": true
                     },
                     "name": {
                         "description": "Asset name, e.g. \"Geschirrsp\u00fcler\".",
@@ -6755,28 +6767,46 @@
                     },
                     "referenceInterestRate": {
                         "description": "Reference interest rate this rent is based on, or null.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ReferenceInterestRateResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
                     "indexBase": {
                         "description": "Inflation-index baseline this rent is anchored to, or null.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/IndexBaseResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
                     "inflationIndex": {
                         "description": "Inflation index this rent is based on, or null.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/InflationIndexResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
@@ -7000,19 +7030,31 @@
                     },
                     "termination": {
                         "description": "Notice details; set only once notice has been given.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContractTerminationResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
                     "deposit": {
                         "description": "Security deposit; null when no deposit is recorded.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContractDepositResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
@@ -7025,10 +7067,16 @@
                     },
                     "currentRent": {
                         "description": "The rent version effective today; null if none is effective.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContractRentResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     }
@@ -7124,19 +7172,31 @@
                     },
                     "termination": {
                         "description": "Notice details; set only once notice has been given.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContractTerminationResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
                     "deposit": {
                         "description": "Security deposit; null when no deposit is recorded.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContractDepositResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
@@ -7149,10 +7209,16 @@
                     },
                     "currentRent": {
                         "description": "The rent version effective today; null if none is effective.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContractRentResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     }
@@ -7173,9 +7239,7 @@
             "DamageApiResponse": {
                 "required": [
                     "id",
-                    "buildingId",
                     "propertyId",
-                    "objectId",
                     "status",
                     "title"
                 ],
@@ -7184,24 +7248,32 @@
                         "type": "integer"
                     },
                     "buildingId": {
-                        "description": "FK to the building the damage is anchored to (always set). Resolve via `getBuilding`.",
+                        "description": "FK to the building the damage concerns. Null for a damage on the property itself, e.g. the garden. Resolve via `getBuilding`.",
                         "type": "integer",
-                        "example": 12
+                        "example": 12,
+                        "nullable": true
                     },
                     "propertyId": {
-                        "description": "FK to the property, derived via the building. Resolve via `getProperty`.",
+                        "description": "FK to the property the damage is anchored to (always set). Resolve via `getProperty`.",
                         "type": "integer",
                         "example": 7
                     },
                     "objectId": {
-                        "description": "FK to the rental object the damage concerns (always set). Resolve via `getObject`.",
+                        "description": "FK to the rental object the damage concerns. Null for a damage on the building or property itself, e.g. the heating. Resolve via `getObject`.",
                         "type": "integer",
-                        "example": 789
+                        "example": 789,
+                        "nullable": true
                     },
                     "assetId": {
                         "description": "FK to the asset, set when the damage concerns a specific asset. Null otherwise.",
                         "type": "integer",
                         "example": 4021,
+                        "nullable": true
+                    },
+                    "assetName": {
+                        "description": "Name of the asset, set with `assetId`. Null otherwise.",
+                        "type": "string",
+                        "example": "Geschirrsp\u00fcler",
                         "nullable": true
                     },
                     "serviceProviderId": {
@@ -8186,10 +8258,16 @@
                     },
                     "currentContribution": {
                         "description": "The contribution version effective today; null if none is effective.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContributionResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     }
@@ -8253,10 +8331,16 @@
                     },
                     "currentContribution": {
                         "description": "The contribution version effective today; null if none is effective.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/ContributionResponse"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     }
@@ -8383,10 +8467,16 @@
                     },
                     "maritalStatus": {
                         "description": "Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/MaritalStatus"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
@@ -8420,10 +8510,16 @@
                     },
                     "address": {
                         "description": "Current effective address, or null when the person has no address on record.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/AddressDto"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     }
@@ -8492,10 +8588,16 @@
                     },
                     "maritalStatus": {
                         "description": "Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/MaritalStatus"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     },
@@ -8529,10 +8631,16 @@
                     },
                     "address": {
                         "description": "Current effective address, or null when the person has no address on record.",
-                        "nullable": true,
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/AddressDto"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
                             }
                         ]
                     }
@@ -8852,17 +8960,29 @@
             "RoomApiResponse": {
                 "required": [
                     "id",
-                    "objectId",
+                    "propertyId",
                     "name"
                 ],
                 "properties": {
                     "id": {
                         "type": "integer"
                     },
-                    "objectId": {
-                        "description": "FK to the rental object this room belongs to. Resolve via `getObject`.",
+                    "propertyId": {
+                        "description": "FK to the property the room belongs to. Resolve via `getProperty`.",
                         "type": "integer",
-                        "example": 789
+                        "example": 12
+                    },
+                    "buildingId": {
+                        "description": "FK to the building the room is in. Null for a room on the property itself, e.g. a garden. Resolve via `getBuilding`.",
+                        "type": "integer",
+                        "example": 34,
+                        "nullable": true
+                    },
+                    "objectId": {
+                        "description": "FK to the rental object the room belongs to. Null for a room on a building or property, e.g. a Waschk\u00fcche. Resolve via `getObject`.",
+                        "type": "integer",
+                        "example": 789,
+                        "nullable": true
                     },
                     "name": {
                         "description": "Room name, e.g. \"K\u00fcche\" or \"Schlafzimmer 1\".",

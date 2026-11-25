@@ -72,20 +72,7 @@ name.
           "isPrimary": true
         }
       ],
-      "currentContribution": {
-        "starts": "2026-01-01",
-        "ends": "2025-01-31",
-        "amount": "1200.00",
-        "amountMonthly": "400.00",
-        "billingCycle": 3,
-        "positions": [
-          {
-            "name": "Heizkosten",
-            "settlementMode": "flat",
-            "amount": "80.00"
-          }
-        ]
-      }
+      "currentContribution": "string"
     }
   ],
   "meta": {
@@ -217,20 +204,7 @@ condo relation, or is outside the token's scope.
       "isPrimary": true
     }
   ],
-  "currentContribution": {
-    "starts": "2026-01-01",
-    "ends": "2025-01-31",
-    "amount": "1200.00",
-    "amountMonthly": "400.00",
-    "billingCycle": 3,
-    "positions": [
-      {
-        "name": "Heizkosten",
-        "settlementMode": "flat",
-        "amount": "80.00"
-      }
-    ]
-  }
+  "currentContribution": "string"
 }
 ```
 
@@ -249,7 +223,7 @@ condo relation, or is outside the token's scope.
 | `hasVotingRight` | boolean | yes | Voting right at the owners' assembly. |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for contribution payments; null if none. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the ownership relation (owners and residents merged). |
-| `currentContribution` | [ContributionResponse](#contributionresponse) · nullable |  | The contribution version effective today; null if none is effective. |
+| `currentContribution` | object |  | The contribution version effective today; null if none is effective. |
 
 ### OwnerStatus
 
@@ -264,31 +238,6 @@ String enum, 3 values.
 | `personId` | integer | yes | FK to the person resource. Resolve via `getPerson`. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles this person holds on the entry. `tenant`/`owner` = signatory, `resident` = occupant; a person can hold both. `tenant` appears on rent contracts, `owner` on condo owners. |
 | `isPrimary` | boolean | yes | True for the single primary signatory (primary `tenant`/`owner`). Always false for pure residents. |
-
-### ContributionResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `starts` | string (date) | yes | Start of this contribution version. |
-| `ends` | string (date) · nullable |  | End of this contribution version; null for the current version. |
-| `amount` | string | yes | Contribution per billing cycle. Fixed two-decimal string. |
-| `amountMonthly` | string | yes | Derived monthly contribution (`amount / billingCycle`). Fixed two-decimal string. |
-| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
-| `positions` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Cost breakdown — same semantics as rent ancillary expenses. |
-
-### AncillaryExpenseResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Position label as configured on the account. |
-| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
-| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
-
-### SettlementMode
-
-String enum, 2 values.
-
-`flat`, `settled`
 
 ### PaginationMeta
 
@@ -330,4 +279,29 @@ String enum, 18 values.
 | `hasVotingRight` | boolean | yes | Voting right at the owners' assembly. |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for contribution payments; null if none. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the ownership relation (owners and residents merged). |
-| `currentContribution` | [ContributionResponse](#contributionresponse) · nullable |  | The contribution version effective today; null if none is effective. |
+| `currentContribution` | object |  | The contribution version effective today; null if none is effective. |
+
+### ContributionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `starts` | string (date) | yes | Start of this contribution version. |
+| `ends` | string (date) · nullable |  | End of this contribution version; null for the current version. |
+| `amount` | string | yes | Contribution per billing cycle. Fixed two-decimal string. |
+| `amountMonthly` | string | yes | Derived monthly contribution (`amount / billingCycle`). Fixed two-decimal string. |
+| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
+| `positions` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Cost breakdown — same semantics as rent ancillary expenses. |
+
+### AncillaryExpenseResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Position label as configured on the account. |
+| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
+| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
+
+### SettlementMode
+
+String enum, 2 values.
+
+`flat`, `settled`

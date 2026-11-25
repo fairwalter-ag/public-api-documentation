@@ -9,8 +9,9 @@
 
 **List rooms** — `listRooms`
 
-Returns the rooms of rental objects reachable for the selected `{mode}`. Each room
-carries an `objectId` FK that resolves via `getObject`.
+Returns the rooms reachable for the selected `{mode}`: rooms of rental objects and shared
+rooms on a building or the property itself. Each room carries `propertyId`, `buildingId`
+and `objectId` FKs; the last two are null for the wider locations.
 
 Scope with `filter[objectId]`, `filter[buildingId]`, or `filter[propertyId]`; use `q`
 to search by room name.
@@ -50,6 +51,8 @@ to search by room name.
   "data": [
     {
       "id": 1,
+      "propertyId": 12,
+      "buildingId": 34,
       "objectId": 789,
       "name": "Küche",
       "category": "Küche",
@@ -73,7 +76,8 @@ to search by room name.
 
 Returns a single room by id, including its template `category` and `area`.
 
-Use `listRooms` for discovery when the id is unknown. The `objectId` FK links back to `getObject`.
+Use `listRooms` for discovery when the id is unknown. A room sits on an object, a building or the
+property itself: `objectId` and `buildingId` are null for the wider locations.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -95,6 +99,8 @@ Use `listRooms` for discovery when the id is unknown. The `objectId` FK links ba
 ```json
 {
   "id": 1,
+  "propertyId": 12,
+  "buildingId": 34,
   "objectId": 789,
   "name": "Küche",
   "category": "Küche",
@@ -109,7 +115,9 @@ Use `listRooms` for discovery when the id is unknown. The `objectId` FK links ba
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
-| `objectId` | integer | yes | FK to the rental object this room belongs to. Resolve via `getObject`. |
+| `propertyId` | integer | yes | FK to the property the room belongs to. Resolve via `getProperty`. |
+| `buildingId` | integer · nullable |  | FK to the building the room is in. Null for a room on the property itself, e.g. a garden. Resolve via `getBuilding`. |
+| `objectId` | integer · nullable |  | FK to the rental object the room belongs to. Null for a room on a building or property, e.g. a Waschküche. Resolve via `getObject`. |
 | `name` | string | yes | Room name, e.g. "Küche" or "Schlafzimmer 1". |
 | `category` | string · nullable |  | Room template name (customer/system-defined), e.g. "Badezimmer". Null when the room is not based on a template. |
 | `area` | string · nullable |  | Floor area in m² as a decimal string. Trailing zeros are trimmed. Sent as a string — never a float — to preserve precision. Null when not recorded. |

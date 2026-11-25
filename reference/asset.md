@@ -9,9 +9,9 @@
 
 **List assets** — `listAssets`
 
-Returns the assets (equipment/installations) of rental objects reachable for the
-selected `{mode}`. Each asset carries `roomId` and `objectId` FKs that resolve via
-`getRoom` and `getObject`.
+Returns the assets (equipment/installations) reachable for the selected `{mode}`, in rooms
+of rental objects or in shared rooms on a building or property. Each asset carries `roomId`,
+`propertyId`, `buildingId` and `objectId` FKs; the last two are null for the wider locations.
 
 Scope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or
 `filter[propertyId]`; use `q` to search across name, manufacturer, model and serial number.
@@ -53,6 +53,8 @@ Scope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or
     {
       "id": 1,
       "roomId": 301,
+      "propertyId": 12,
+      "buildingId": 34,
       "objectId": 789,
       "name": "Geschirrspüler",
       "category": "Haushaltsgerät",
@@ -87,8 +89,8 @@ Scope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or
 Returns a single asset by id, including its template `category`, identification
 (manufacturer, model, serial number), and service/guarantee dates.
 
-Use `listAssets` for discovery when the id is unknown. The `roomId` / `objectId` FKs
-link back to `getRoom` / `getObject`.
+Use `listAssets` for discovery when the id is unknown. The `roomId` FK links back to
+`getRoom`; `objectId` and `buildingId` are null for an asset in a shared room.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -111,6 +113,8 @@ link back to `getRoom` / `getObject`.
 {
   "id": 1,
   "roomId": 301,
+  "propertyId": 12,
+  "buildingId": 34,
   "objectId": 789,
   "name": "Geschirrspüler",
   "category": "Haushaltsgerät",
@@ -136,7 +140,9 @@ link back to `getRoom` / `getObject`.
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
 | `roomId` | integer | yes | FK to the room this asset is located in. Resolve via `getRoom`. |
-| `objectId` | integer | yes | FK to the rental object this asset belongs to. Resolve via `getObject`. |
+| `propertyId` | integer | yes | FK to the property of the asset's room. Resolve via `getProperty`. |
+| `buildingId` | integer · nullable |  | FK to the building of the asset's room. Null when the room is on the property itself. Resolve via `getBuilding`. |
+| `objectId` | integer · nullable |  | FK to the rental object of the asset's room. Null when the room is on a building or property. Resolve via `getObject`. |
 | `name` | string | yes | Asset name, e.g. "Geschirrspüler". |
 | `category` | string · nullable |  | Asset template name (customer/system-defined), e.g. "Haushaltsgerät". Null when not based on a template. |
 | `description` | string · nullable |  |  |

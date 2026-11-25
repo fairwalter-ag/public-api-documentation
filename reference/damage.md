@@ -58,6 +58,7 @@ Scope with `filter[status]`, `filter[serviceProviderId]`, `filter[objectId]`,
       "propertyId": 7,
       "objectId": 789,
       "assetId": 4021,
+      "assetName": "Geschirrspüler",
       "serviceProviderId": 55,
       "status": "new",
       "title": "Geschirrspüler undicht",
@@ -170,6 +171,7 @@ Use `listDamages` for discovery when the id is unknown.
   "propertyId": 7,
   "objectId": 789,
   "assetId": 4021,
+  "assetName": "Geschirrspüler",
   "serviceProviderId": 55,
   "status": "new",
   "title": "Geschirrspüler undicht",
@@ -187,10 +189,11 @@ Use `listDamages` for discovery when the id is unknown.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
-| `buildingId` | integer | yes | FK to the building the damage is anchored to (always set). Resolve via `getBuilding`. |
-| `propertyId` | integer | yes | FK to the property, derived via the building. Resolve via `getProperty`. |
-| `objectId` | integer | yes | FK to the rental object the damage concerns (always set). Resolve via `getObject`. |
+| `buildingId` | integer · nullable |  | FK to the building the damage concerns. Null for a damage on the property itself, e.g. the garden. Resolve via `getBuilding`. |
+| `propertyId` | integer | yes | FK to the property the damage is anchored to (always set). Resolve via `getProperty`. |
+| `objectId` | integer · nullable |  | FK to the rental object the damage concerns. Null for a damage on the building or property itself, e.g. the heating. Resolve via `getObject`. |
 | `assetId` | integer · nullable |  | FK to the asset, set when the damage concerns a specific asset. Null otherwise. |
+| `assetName` | string · nullable |  | Name of the asset, set with `assetId`. Null otherwise. |
 | `serviceProviderId` | integer · nullable |  | FK to the assigned repair contractor. Null when none assigned. Resolve via `getServiceProvider`. |
 | `status` | [DamageStatus](#damagestatus) | yes |  |
 | `title` | string | yes | Short description / title of the damage. |

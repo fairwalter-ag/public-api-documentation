@@ -525,9 +525,9 @@ String enum, 4 values.
 
 **List assets** — `listAssets`
 
-Returns the assets (equipment/installations) of rental objects reachable for the
-selected `{mode}`. Each asset carries `roomId` and `objectId` FKs that resolve via
-`getRoom` and `getObject`.
+Returns the assets (equipment/installations) reachable for the selected `{mode}`, in rooms
+of rental objects or in shared rooms on a building or property. Each asset carries `roomId`,
+`propertyId`, `buildingId` and `objectId` FKs; the last two are null for the wider locations.
 
 Scope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or
 `filter[propertyId]`; use `q` to search across name, manufacturer, model and serial number.
@@ -569,6 +569,8 @@ Scope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or
     {
       "id": 1,
       "roomId": 301,
+      "propertyId": 12,
+      "buildingId": 34,
       "objectId": 789,
       "name": "Geschirrspüler",
       "category": "Haushaltsgerät",
@@ -603,8 +605,8 @@ Scope with `filter[roomId]`, `filter[objectId]`, `filter[buildingId]`, or
 Returns a single asset by id, including its template `category`, identification
 (manufacturer, model, serial number), and service/guarantee dates.
 
-Use `listAssets` for discovery when the id is unknown. The `roomId` / `objectId` FKs
-link back to `getRoom` / `getObject`.
+Use `listAssets` for discovery when the id is unknown. The `roomId` FK links back to
+`getRoom`; `objectId` and `buildingId` are null for an asset in a shared room.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -627,6 +629,8 @@ link back to `getRoom` / `getObject`.
 {
   "id": 1,
   "roomId": 301,
+  "propertyId": 12,
+  "buildingId": 34,
   "objectId": 789,
   "name": "Geschirrspüler",
   "category": "Haushaltsgerät",
@@ -652,7 +656,9 @@ link back to `getRoom` / `getObject`.
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
 | `roomId` | integer | yes | FK to the room this asset is located in. Resolve via `getRoom`. |
-| `objectId` | integer | yes | FK to the rental object this asset belongs to. Resolve via `getObject`. |
+| `propertyId` | integer | yes | FK to the property of the asset's room. Resolve via `getProperty`. |
+| `buildingId` | integer · nullable |  | FK to the building of the asset's room. Null when the room is on the property itself. Resolve via `getBuilding`. |
+| `objectId` | integer · nullable |  | FK to the rental object of the asset's room. Null when the room is on a building or property. Resolve via `getObject`. |
 | `name` | string | yes | Asset name, e.g. "Geschirrspüler". |
 | `category` | string · nullable |  | Asset template name (customer/system-defined), e.g. "Haushaltsgerät". Null when not based on a template. |
 | `description` | string · nullable |  |  |
@@ -1119,17 +1125,8 @@ Narrow with `filter[status]`, `filter[isVacancy]`, `filter[mainContractId]`,
       "firstPossibleNotice": "2025-01-31",
       "hasVat": true,
       "qrReference": "string",
-      "termination": {
-        "noticedAt": "2025-01-31",
-        "noticedBy": "landlord"
-      },
-      "deposit": {
-        "type": "bank",
-        "amount": "4500.00",
-        "receivedAt": "2025-01-31",
-        "insuranceProvider": "string",
-        "insuranceNumber": "string"
-      },
+      "termination": "string",
+      "deposit": "string",
       "persons": [
         {
           "personId": 123,
@@ -1139,35 +1136,7 @@ Narrow with `filter[status]`, `filter[isVacancy]`, `filter[mainContractId]`,
           "isPrimary": true
         }
       ],
-      "currentRent": {
-        "starts": "2024-04-01",
-        "ends": "2025-01-31",
-        "netAmount": "1500.00",
-        "grossAmount": "1700.00",
-        "netAmountMonthly": "1500.00",
-        "grossAmountMonthly": "1700.00",
-        "billingCycle": 1,
-        "hasVat": true,
-        "referenceInterestRate": {
-          "yearMonth": "2024-03",
-          "rate": "1.50"
-        },
-        "indexBase": {
-          "yearMonth": "2020-12"
-        },
-        "inflationIndex": {
-          "yearMonth": "2024-11",
-          "value": "107.10"
-        },
-        "lastCostSettlement": "2025-06",
-        "ancillaryExpenses": [
-          {
-            "name": "Heizkosten",
-            "settlementMode": "flat",
-            "amount": "80.00"
-          }
-        ]
-      }
+      "currentRent": "string"
     }
   ],
   "meta": {
@@ -1276,17 +1245,9 @@ contract, or is outside the token's scope.
       "grossAmountMonthly": "1700.00",
       "billingCycle": 1,
       "hasVat": true,
-      "referenceInterestRate": {
-        "yearMonth": "2024-03",
-        "rate": "1.50"
-      },
-      "indexBase": {
-        "yearMonth": "2020-12"
-      },
-      "inflationIndex": {
-        "yearMonth": "2024-11",
-        "value": "107.10"
-      },
+      "referenceInterestRate": "string",
+      "indexBase": "string",
+      "inflationIndex": "string",
       "lastCostSettlement": "2025-06",
       "ancillaryExpenses": [
         {
@@ -1315,17 +1276,8 @@ contract, or is outside the token's scope.
   "firstPossibleNotice": "2025-01-31",
   "hasVat": true,
   "qrReference": "string",
-  "termination": {
-    "noticedAt": "2025-01-31",
-    "noticedBy": "landlord"
-  },
-  "deposit": {
-    "type": "bank",
-    "amount": "4500.00",
-    "receivedAt": "2025-01-31",
-    "insuranceProvider": "string",
-    "insuranceNumber": "string"
-  },
+  "termination": "string",
+  "deposit": "string",
   "persons": [
     {
       "personId": 123,
@@ -1335,35 +1287,7 @@ contract, or is outside the token's scope.
       "isPrimary": true
     }
   ],
-  "currentRent": {
-    "starts": "2024-04-01",
-    "ends": "2025-01-31",
-    "netAmount": "1500.00",
-    "grossAmount": "1700.00",
-    "netAmountMonthly": "1500.00",
-    "grossAmountMonthly": "1700.00",
-    "billingCycle": 1,
-    "hasVat": true,
-    "referenceInterestRate": {
-      "yearMonth": "2024-03",
-      "rate": "1.50"
-    },
-    "indexBase": {
-      "yearMonth": "2020-12"
-    },
-    "inflationIndex": {
-      "yearMonth": "2024-11",
-      "value": "107.10"
-    },
-    "lastCostSettlement": "2025-06",
-    "ancillaryExpenses": [
-      {
-        "name": "Heizkosten",
-        "settlementMode": "flat",
-        "amount": "80.00"
-      }
-    ]
-  }
+  "currentRent": "string"
 }
 ```
 
@@ -1387,45 +1311,16 @@ contract, or is outside the token's scope.
 | `firstPossibleNotice` | string (date) · nullable |  | Earliest date notice can be given; null if not set. |
 | `hasVat` | boolean | yes |  |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for rent payments; null if none. |
-| `termination` | [ContractTerminationResponse](#contractterminationresponse) · nullable |  | Notice details; set only once notice has been given. |
-| `deposit` | [ContractDepositResponse](#contractdepositresponse) · nullable |  | Security deposit; null when no deposit is recorded. |
+| `termination` | object |  | Notice details; set only once notice has been given. |
+| `deposit` | object |  | Security deposit; null when no deposit is recorded. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the contract (tenants and residents merged). |
-| `currentRent` | [ContractRentResponse](#contractrentresponse) · nullable |  | The rent version effective today; null if none is effective. |
+| `currentRent` | object |  | The rent version effective today; null if none is effective. |
 
 ### ContractStatus
 
 String enum, 4 values.
 
 `upcoming`, `active`, `noticed`, `terminated`
-
-### ContractTerminationResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `noticedAt` | string (date) | yes | Date notice was given. |
-| `noticedBy` | [NoticedBy](#noticedby) | yes |  |
-
-### NoticedBy
-
-String enum, 2 values.
-
-`landlord`, `tenant`
-
-### ContractDepositResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | [DepositType](#deposittype) | yes |  |
-| `amount` | string | yes | Deposit amount as a fixed two-decimal string. |
-| `receivedAt` | string (date) · nullable |  | Date the deposit was received; null if not recorded. |
-| `insuranceProvider` | string · nullable |  | Insurance provider — only set when `type` is `insurance`. |
-| `insuranceNumber` | string · nullable |  | Insurance policy number — only set when `type` is `insurance`. |
-
-### DepositType
-
-String enum, 4 values.
-
-`bank`, `insurance`, `zinsli`, `other`
 
 ### RelatedPersonResponse
 
@@ -1434,58 +1329,6 @@ String enum, 4 values.
 | `personId` | integer | yes | FK to the person resource. Resolve via `getPerson`. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles this person holds on the entry. `tenant`/`owner` = signatory, `resident` = occupant; a person can hold both. `tenant` appears on rent contracts, `owner` on condo owners. |
 | `isPrimary` | boolean | yes | True for the single primary signatory (primary `tenant`/`owner`). Always false for pure residents. |
-
-### ContractRentResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `starts` | string (date) | yes | Start of this rent version. |
-| `ends` | string (date) · nullable |  | End of this rent version; null for the open-ended current version. |
-| `netAmount` | string | yes | Net rent per billing cycle, as stored. Fixed two-decimal string. |
-| `grossAmount` | string | yes | Gross rent per billing cycle (net + ancillary). Fixed two-decimal string. |
-| `netAmountMonthly` | string | yes | Derived monthly net rent (`netAmount / billingCycle`). Fixed two-decimal string. |
-| `grossAmountMonthly` | string | yes | Derived monthly gross rent (`grossAmount / billingCycle`). Fixed two-decimal string. |
-| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
-| `hasVat` | boolean | yes |  |
-| `referenceInterestRate` | [ReferenceInterestRateResponse](#referenceinterestrateresponse) · nullable |  | Reference interest rate this rent is based on, or null. |
-| `indexBase` | [IndexBaseResponse](#indexbaseresponse) · nullable |  | Inflation-index baseline this rent is anchored to, or null. |
-| `inflationIndex` | [InflationIndexResponse](#inflationindexresponse) · nullable |  | Inflation index this rent is based on, or null. |
-| `lastCostSettlement` | string · nullable |  | Last ancillary-cost settlement month, as `YYYY-MM`; null if never settled. |
-| `ancillaryExpenses` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Agreed ancillary-expense positions for this rent version. |
-
-### ReferenceInterestRateResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `yearMonth` | string | yes | Month the rate is valid from, as `YYYY-MM`. |
-| `rate` | string | yes | Reference interest rate as a percentage, decimal string (e.g. `"1.50"` means 1.50%). Sent as a string to preserve precision. |
-
-### IndexBaseResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `yearMonth` | string | yes | Baseline month, as `YYYY-MM`. |
-
-### InflationIndexResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `yearMonth` | string | yes | Month of the index figure, as `YYYY-MM`. |
-| `value` | string | yes | Index figure (index points) as a decimal string. Sent as a string to preserve precision. |
-
-### AncillaryExpenseResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Position label as configured on the account. |
-| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
-| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
-
-### SettlementMode
-
-String enum, 2 values.
-
-`flat`, `settled`
 
 ### PaginationMeta
 
@@ -1532,10 +1375,42 @@ String enum, 18 values.
 | `firstPossibleNotice` | string (date) · nullable |  | Earliest date notice can be given; null if not set. |
 | `hasVat` | boolean | yes |  |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for rent payments; null if none. |
-| `termination` | [ContractTerminationResponse](#contractterminationresponse) · nullable |  | Notice details; set only once notice has been given. |
-| `deposit` | [ContractDepositResponse](#contractdepositresponse) · nullable |  | Security deposit; null when no deposit is recorded. |
+| `termination` | object |  | Notice details; set only once notice has been given. |
+| `deposit` | object |  | Security deposit; null when no deposit is recorded. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the contract (tenants and residents merged). |
-| `currentRent` | [ContractRentResponse](#contractrentresponse) · nullable |  | The rent version effective today; null if none is effective. |
+| `currentRent` | object |  | The rent version effective today; null if none is effective. |
+
+### ContractRentResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `starts` | string (date) | yes | Start of this rent version. |
+| `ends` | string (date) · nullable |  | End of this rent version; null for the open-ended current version. |
+| `netAmount` | string | yes | Net rent per billing cycle, as stored. Fixed two-decimal string. |
+| `grossAmount` | string | yes | Gross rent per billing cycle (net + ancillary). Fixed two-decimal string. |
+| `netAmountMonthly` | string | yes | Derived monthly net rent (`netAmount / billingCycle`). Fixed two-decimal string. |
+| `grossAmountMonthly` | string | yes | Derived monthly gross rent (`grossAmount / billingCycle`). Fixed two-decimal string. |
+| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
+| `hasVat` | boolean | yes |  |
+| `referenceInterestRate` | object |  | Reference interest rate this rent is based on, or null. |
+| `indexBase` | object |  | Inflation-index baseline this rent is anchored to, or null. |
+| `inflationIndex` | object |  | Inflation index this rent is based on, or null. |
+| `lastCostSettlement` | string · nullable |  | Last ancillary-cost settlement month, as `YYYY-MM`; null if never settled. |
+| `ancillaryExpenses` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Agreed ancillary-expense positions for this rent version. |
+
+### AncillaryExpenseResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Position label as configured on the account. |
+| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
+| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
+
+### SettlementMode
+
+String enum, 2 values.
+
+`flat`, `settled`
 
 # Damage
 
@@ -1597,6 +1472,7 @@ Scope with `filter[status]`, `filter[serviceProviderId]`, `filter[objectId]`,
       "propertyId": 7,
       "objectId": 789,
       "assetId": 4021,
+      "assetName": "Geschirrspüler",
       "serviceProviderId": 55,
       "status": "new",
       "title": "Geschirrspüler undicht",
@@ -1709,6 +1585,7 @@ Use `listDamages` for discovery when the id is unknown.
   "propertyId": 7,
   "objectId": 789,
   "assetId": 4021,
+  "assetName": "Geschirrspüler",
   "serviceProviderId": 55,
   "status": "new",
   "title": "Geschirrspüler undicht",
@@ -1726,10 +1603,11 @@ Use `listDamages` for discovery when the id is unknown.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
-| `buildingId` | integer | yes | FK to the building the damage is anchored to (always set). Resolve via `getBuilding`. |
-| `propertyId` | integer | yes | FK to the property, derived via the building. Resolve via `getProperty`. |
-| `objectId` | integer | yes | FK to the rental object the damage concerns (always set). Resolve via `getObject`. |
+| `buildingId` | integer · nullable |  | FK to the building the damage concerns. Null for a damage on the property itself, e.g. the garden. Resolve via `getBuilding`. |
+| `propertyId` | integer | yes | FK to the property the damage is anchored to (always set). Resolve via `getProperty`. |
+| `objectId` | integer · nullable |  | FK to the rental object the damage concerns. Null for a damage on the building or property itself, e.g. the heating. Resolve via `getObject`. |
 | `assetId` | integer · nullable |  | FK to the asset, set when the damage concerns a specific asset. Null otherwise. |
+| `assetName` | string · nullable |  | Name of the asset, set with `assetId`. Null otherwise. |
 | `serviceProviderId` | integer · nullable |  | FK to the assigned repair contractor. Null when none assigned. Resolve via `getServiceProvider`. |
 | `status` | [DamageStatus](#damagestatus) | yes |  |
 | `title` | string | yes | Short description / title of the damage. |
@@ -2970,20 +2848,7 @@ name.
           "isPrimary": true
         }
       ],
-      "currentContribution": {
-        "starts": "2026-01-01",
-        "ends": "2025-01-31",
-        "amount": "1200.00",
-        "amountMonthly": "400.00",
-        "billingCycle": 3,
-        "positions": [
-          {
-            "name": "Heizkosten",
-            "settlementMode": "flat",
-            "amount": "80.00"
-          }
-        ]
-      }
+      "currentContribution": "string"
     }
   ],
   "meta": {
@@ -3115,20 +2980,7 @@ condo relation, or is outside the token's scope.
       "isPrimary": true
     }
   ],
-  "currentContribution": {
-    "starts": "2026-01-01",
-    "ends": "2025-01-31",
-    "amount": "1200.00",
-    "amountMonthly": "400.00",
-    "billingCycle": 3,
-    "positions": [
-      {
-        "name": "Heizkosten",
-        "settlementMode": "flat",
-        "amount": "80.00"
-      }
-    ]
-  }
+  "currentContribution": "string"
 }
 ```
 
@@ -3147,7 +2999,7 @@ condo relation, or is outside the token's scope.
 | `hasVotingRight` | boolean | yes | Voting right at the owners' assembly. |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for contribution payments; null if none. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the ownership relation (owners and residents merged). |
-| `currentContribution` | [ContributionResponse](#contributionresponse) · nullable |  | The contribution version effective today; null if none is effective. |
+| `currentContribution` | object |  | The contribution version effective today; null if none is effective. |
 
 ### OwnerStatus
 
@@ -3162,31 +3014,6 @@ String enum, 3 values.
 | `personId` | integer | yes | FK to the person resource. Resolve via `getPerson`. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles this person holds on the entry. `tenant`/`owner` = signatory, `resident` = occupant; a person can hold both. `tenant` appears on rent contracts, `owner` on condo owners. |
 | `isPrimary` | boolean | yes | True for the single primary signatory (primary `tenant`/`owner`). Always false for pure residents. |
-
-### ContributionResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `starts` | string (date) | yes | Start of this contribution version. |
-| `ends` | string (date) · nullable |  | End of this contribution version; null for the current version. |
-| `amount` | string | yes | Contribution per billing cycle. Fixed two-decimal string. |
-| `amountMonthly` | string | yes | Derived monthly contribution (`amount / billingCycle`). Fixed two-decimal string. |
-| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
-| `positions` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Cost breakdown — same semantics as rent ancillary expenses. |
-
-### AncillaryExpenseResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Position label as configured on the account. |
-| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
-| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
-
-### SettlementMode
-
-String enum, 2 values.
-
-`flat`, `settled`
 
 ### PaginationMeta
 
@@ -3228,7 +3055,32 @@ String enum, 18 values.
 | `hasVotingRight` | boolean | yes | Voting right at the owners' assembly. |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for contribution payments; null if none. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the ownership relation (owners and residents merged). |
-| `currentContribution` | [ContributionResponse](#contributionresponse) · nullable |  | The contribution version effective today; null if none is effective. |
+| `currentContribution` | object |  | The contribution version effective today; null if none is effective. |
+
+### ContributionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `starts` | string (date) | yes | Start of this contribution version. |
+| `ends` | string (date) · nullable |  | End of this contribution version; null for the current version. |
+| `amount` | string | yes | Contribution per billing cycle. Fixed two-decimal string. |
+| `amountMonthly` | string | yes | Derived monthly contribution (`amount / billingCycle`). Fixed two-decimal string. |
+| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
+| `positions` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Cost breakdown — same semantics as rent ancillary expenses. |
+
+### AncillaryExpenseResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Position label as configured on the account. |
+| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
+| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
+
+### SettlementMode
+
+String enum, 2 values.
+
+`flat`, `settled`
 
 # Person
 
@@ -3293,20 +3145,14 @@ current `address`; the address history is available on the detail endpoint.
       "website": "string",
       "communicationChannel": "email",
       "dateOfBirth": "1980-05-12",
-      "maritalStatus": "married",
+      "maritalStatus": "string",
       "placeOfOrigin": "Luzern",
       "contactPersonName": "string",
       "secondContactPersonName": "string",
       "roles": [
         "tenant"
       ],
-      "address": {
-        "street": "string",
-        "houseNumber": "string",
-        "postcode": "string",
-        "city": "string",
-        "country": "string"
-      }
+      "address": "string"
     }
   ],
   "meta": {
@@ -3426,20 +3272,14 @@ Returns 404 when the person does not exist or is outside the token's scope.
   "website": "string",
   "communicationChannel": "email",
   "dateOfBirth": "1980-05-12",
-  "maritalStatus": "married",
+  "maritalStatus": "string",
   "placeOfOrigin": "Luzern",
   "contactPersonName": "string",
   "secondContactPersonName": "string",
   "roles": [
     "tenant"
   ],
-  "address": {
-    "street": "string",
-    "houseNumber": "string",
-    "postcode": "string",
-    "city": "string",
-    "country": "string"
-  }
+  "address": "string"
 }
 ```
 
@@ -3461,12 +3301,12 @@ Returns 404 when the person does not exist or is outside the token's scope.
 | `website` | string · nullable |  |  |
 | `communicationChannel` | [CommunicationChannel](#communicationchannel) | yes |  |
 | `dateOfBirth` | string (date) · nullable |  | Date of birth (natural persons only). Null otherwise. |
-| `maritalStatus` | [MaritalStatus](#maritalstatus) · nullable |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
+| `maritalStatus` | object |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
 | `placeOfOrigin` | string · nullable |  | Swiss place of origin / Heimatort (natural persons only). Null otherwise. |
 | `contactPersonName` | string · nullable |  | Contact person (legal persons only). Null otherwise. |
 | `secondContactPersonName` | string · nullable |  | Second contact person (legal persons only). Null otherwise. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles derived from the person's active contract relations. Empty when the person has no active tenancy, ownership, or residency. |
-| `address` | [AddressDto](#addressdto) · nullable |  | Current effective address, or null when the person has no address on record. |
+| `address` | object |  | Current effective address, or null when the person has no address on record. |
 
 ### ContactType
 
@@ -3485,22 +3325,6 @@ String enum, 3 values.
 String enum, 2 values.
 
 `email`, `letter`
-
-### MaritalStatus
-
-String enum, 4 values.
-
-`married`, `single`, `divorced`, `widowed`
-
-### AddressDto
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `street` | string | yes |  |
-| `houseNumber` | string | yes |  |
-| `postcode` | string | yes |  |
-| `city` | string | yes |  |
-| `country` | string | yes |  |
 
 ### PaginationMeta
 
@@ -3545,12 +3369,12 @@ String enum, 18 values.
 | `website` | string · nullable |  |  |
 | `communicationChannel` | [CommunicationChannel](#communicationchannel) | yes |  |
 | `dateOfBirth` | string (date) · nullable |  | Date of birth (natural persons only). Null otherwise. |
-| `maritalStatus` | [MaritalStatus](#maritalstatus) · nullable |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
+| `maritalStatus` | object |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
 | `placeOfOrigin` | string · nullable |  | Swiss place of origin / Heimatort (natural persons only). Null otherwise. |
 | `contactPersonName` | string · nullable |  | Contact person (legal persons only). Null otherwise. |
 | `secondContactPersonName` | string · nullable |  | Second contact person (legal persons only). Null otherwise. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles derived from the person's active contract relations. Empty when the person has no active tenancy, ownership, or residency. |
-| `address` | [AddressDto](#addressdto) · nullable |  | Current effective address, or null when the person has no address on record. |
+| `address` | object |  | Current effective address, or null when the person has no address on record. |
 
 ### PersonAddressDto
 
@@ -3798,8 +3622,9 @@ String enum, 18 values.
 
 **List rooms** — `listRooms`
 
-Returns the rooms of rental objects reachable for the selected `{mode}`. Each room
-carries an `objectId` FK that resolves via `getObject`.
+Returns the rooms reachable for the selected `{mode}`: rooms of rental objects and shared
+rooms on a building or the property itself. Each room carries `propertyId`, `buildingId`
+and `objectId` FKs; the last two are null for the wider locations.
 
 Scope with `filter[objectId]`, `filter[buildingId]`, or `filter[propertyId]`; use `q`
 to search by room name.
@@ -3839,6 +3664,8 @@ to search by room name.
   "data": [
     {
       "id": 1,
+      "propertyId": 12,
+      "buildingId": 34,
       "objectId": 789,
       "name": "Küche",
       "category": "Küche",
@@ -3862,7 +3689,8 @@ to search by room name.
 
 Returns a single room by id, including its template `category` and `area`.
 
-Use `listRooms` for discovery when the id is unknown. The `objectId` FK links back to `getObject`.
+Use `listRooms` for discovery when the id is unknown. A room sits on an object, a building or the
+property itself: `objectId` and `buildingId` are null for the wider locations.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -3884,6 +3712,8 @@ Use `listRooms` for discovery when the id is unknown. The `objectId` FK links ba
 ```json
 {
   "id": 1,
+  "propertyId": 12,
+  "buildingId": 34,
   "objectId": 789,
   "name": "Küche",
   "category": "Küche",
@@ -3898,7 +3728,9 @@ Use `listRooms` for discovery when the id is unknown. The `objectId` FK links ba
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
-| `objectId` | integer | yes | FK to the rental object this room belongs to. Resolve via `getObject`. |
+| `propertyId` | integer | yes | FK to the property the room belongs to. Resolve via `getProperty`. |
+| `buildingId` | integer · nullable |  | FK to the building the room is in. Null for a room on the property itself, e.g. a garden. Resolve via `getBuilding`. |
+| `objectId` | integer · nullable |  | FK to the rental object the room belongs to. Null for a room on a building or property, e.g. a Waschküche. Resolve via `getObject`. |
 | `name` | string | yes | Room name, e.g. "Küche" or "Schlafzimmer 1". |
 | `category` | string · nullable |  | Room template name (customer/system-defined), e.g. "Badezimmer". Null when the room is not based on a template. |
 | `area` | string · nullable |  | Floor area in m² as a decimal string. Trailing zeros are trimmed. Sent as a string — never a float — to preserve precision. Null when not recorded. |

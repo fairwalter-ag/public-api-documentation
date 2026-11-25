@@ -74,17 +74,8 @@ Narrow with `filter[status]`, `filter[isVacancy]`, `filter[mainContractId]`,
       "firstPossibleNotice": "2025-01-31",
       "hasVat": true,
       "qrReference": "string",
-      "termination": {
-        "noticedAt": "2025-01-31",
-        "noticedBy": "landlord"
-      },
-      "deposit": {
-        "type": "bank",
-        "amount": "4500.00",
-        "receivedAt": "2025-01-31",
-        "insuranceProvider": "string",
-        "insuranceNumber": "string"
-      },
+      "termination": "string",
+      "deposit": "string",
       "persons": [
         {
           "personId": 123,
@@ -94,35 +85,7 @@ Narrow with `filter[status]`, `filter[isVacancy]`, `filter[mainContractId]`,
           "isPrimary": true
         }
       ],
-      "currentRent": {
-        "starts": "2024-04-01",
-        "ends": "2025-01-31",
-        "netAmount": "1500.00",
-        "grossAmount": "1700.00",
-        "netAmountMonthly": "1500.00",
-        "grossAmountMonthly": "1700.00",
-        "billingCycle": 1,
-        "hasVat": true,
-        "referenceInterestRate": {
-          "yearMonth": "2024-03",
-          "rate": "1.50"
-        },
-        "indexBase": {
-          "yearMonth": "2020-12"
-        },
-        "inflationIndex": {
-          "yearMonth": "2024-11",
-          "value": "107.10"
-        },
-        "lastCostSettlement": "2025-06",
-        "ancillaryExpenses": [
-          {
-            "name": "Heizkosten",
-            "settlementMode": "flat",
-            "amount": "80.00"
-          }
-        ]
-      }
+      "currentRent": "string"
     }
   ],
   "meta": {
@@ -231,17 +194,9 @@ contract, or is outside the token's scope.
       "grossAmountMonthly": "1700.00",
       "billingCycle": 1,
       "hasVat": true,
-      "referenceInterestRate": {
-        "yearMonth": "2024-03",
-        "rate": "1.50"
-      },
-      "indexBase": {
-        "yearMonth": "2020-12"
-      },
-      "inflationIndex": {
-        "yearMonth": "2024-11",
-        "value": "107.10"
-      },
+      "referenceInterestRate": "string",
+      "indexBase": "string",
+      "inflationIndex": "string",
       "lastCostSettlement": "2025-06",
       "ancillaryExpenses": [
         {
@@ -270,17 +225,8 @@ contract, or is outside the token's scope.
   "firstPossibleNotice": "2025-01-31",
   "hasVat": true,
   "qrReference": "string",
-  "termination": {
-    "noticedAt": "2025-01-31",
-    "noticedBy": "landlord"
-  },
-  "deposit": {
-    "type": "bank",
-    "amount": "4500.00",
-    "receivedAt": "2025-01-31",
-    "insuranceProvider": "string",
-    "insuranceNumber": "string"
-  },
+  "termination": "string",
+  "deposit": "string",
   "persons": [
     {
       "personId": 123,
@@ -290,35 +236,7 @@ contract, or is outside the token's scope.
       "isPrimary": true
     }
   ],
-  "currentRent": {
-    "starts": "2024-04-01",
-    "ends": "2025-01-31",
-    "netAmount": "1500.00",
-    "grossAmount": "1700.00",
-    "netAmountMonthly": "1500.00",
-    "grossAmountMonthly": "1700.00",
-    "billingCycle": 1,
-    "hasVat": true,
-    "referenceInterestRate": {
-      "yearMonth": "2024-03",
-      "rate": "1.50"
-    },
-    "indexBase": {
-      "yearMonth": "2020-12"
-    },
-    "inflationIndex": {
-      "yearMonth": "2024-11",
-      "value": "107.10"
-    },
-    "lastCostSettlement": "2025-06",
-    "ancillaryExpenses": [
-      {
-        "name": "Heizkosten",
-        "settlementMode": "flat",
-        "amount": "80.00"
-      }
-    ]
-  }
+  "currentRent": "string"
 }
 ```
 
@@ -342,45 +260,16 @@ contract, or is outside the token's scope.
 | `firstPossibleNotice` | string (date) · nullable |  | Earliest date notice can be given; null if not set. |
 | `hasVat` | boolean | yes |  |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for rent payments; null if none. |
-| `termination` | [ContractTerminationResponse](#contractterminationresponse) · nullable |  | Notice details; set only once notice has been given. |
-| `deposit` | [ContractDepositResponse](#contractdepositresponse) · nullable |  | Security deposit; null when no deposit is recorded. |
+| `termination` | object |  | Notice details; set only once notice has been given. |
+| `deposit` | object |  | Security deposit; null when no deposit is recorded. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the contract (tenants and residents merged). |
-| `currentRent` | [ContractRentResponse](#contractrentresponse) · nullable |  | The rent version effective today; null if none is effective. |
+| `currentRent` | object |  | The rent version effective today; null if none is effective. |
 
 ### ContractStatus
 
 String enum, 4 values.
 
 `upcoming`, `active`, `noticed`, `terminated`
-
-### ContractTerminationResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `noticedAt` | string (date) | yes | Date notice was given. |
-| `noticedBy` | [NoticedBy](#noticedby) | yes |  |
-
-### NoticedBy
-
-String enum, 2 values.
-
-`landlord`, `tenant`
-
-### ContractDepositResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `type` | [DepositType](#deposittype) | yes |  |
-| `amount` | string | yes | Deposit amount as a fixed two-decimal string. |
-| `receivedAt` | string (date) · nullable |  | Date the deposit was received; null if not recorded. |
-| `insuranceProvider` | string · nullable |  | Insurance provider — only set when `type` is `insurance`. |
-| `insuranceNumber` | string · nullable |  | Insurance policy number — only set when `type` is `insurance`. |
-
-### DepositType
-
-String enum, 4 values.
-
-`bank`, `insurance`, `zinsli`, `other`
 
 ### RelatedPersonResponse
 
@@ -389,58 +278,6 @@ String enum, 4 values.
 | `personId` | integer | yes | FK to the person resource. Resolve via `getPerson`. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles this person holds on the entry. `tenant`/`owner` = signatory, `resident` = occupant; a person can hold both. `tenant` appears on rent contracts, `owner` on condo owners. |
 | `isPrimary` | boolean | yes | True for the single primary signatory (primary `tenant`/`owner`). Always false for pure residents. |
-
-### ContractRentResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `starts` | string (date) | yes | Start of this rent version. |
-| `ends` | string (date) · nullable |  | End of this rent version; null for the open-ended current version. |
-| `netAmount` | string | yes | Net rent per billing cycle, as stored. Fixed two-decimal string. |
-| `grossAmount` | string | yes | Gross rent per billing cycle (net + ancillary). Fixed two-decimal string. |
-| `netAmountMonthly` | string | yes | Derived monthly net rent (`netAmount / billingCycle`). Fixed two-decimal string. |
-| `grossAmountMonthly` | string | yes | Derived monthly gross rent (`grossAmount / billingCycle`). Fixed two-decimal string. |
-| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
-| `hasVat` | boolean | yes |  |
-| `referenceInterestRate` | [ReferenceInterestRateResponse](#referenceinterestrateresponse) · nullable |  | Reference interest rate this rent is based on, or null. |
-| `indexBase` | [IndexBaseResponse](#indexbaseresponse) · nullable |  | Inflation-index baseline this rent is anchored to, or null. |
-| `inflationIndex` | [InflationIndexResponse](#inflationindexresponse) · nullable |  | Inflation index this rent is based on, or null. |
-| `lastCostSettlement` | string · nullable |  | Last ancillary-cost settlement month, as `YYYY-MM`; null if never settled. |
-| `ancillaryExpenses` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Agreed ancillary-expense positions for this rent version. |
-
-### ReferenceInterestRateResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `yearMonth` | string | yes | Month the rate is valid from, as `YYYY-MM`. |
-| `rate` | string | yes | Reference interest rate as a percentage, decimal string (e.g. `"1.50"` means 1.50%). Sent as a string to preserve precision. |
-
-### IndexBaseResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `yearMonth` | string | yes | Baseline month, as `YYYY-MM`. |
-
-### InflationIndexResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `yearMonth` | string | yes | Month of the index figure, as `YYYY-MM`. |
-| `value` | string | yes | Index figure (index points) as a decimal string. Sent as a string to preserve precision. |
-
-### AncillaryExpenseResponse
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Position label as configured on the account. |
-| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
-| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
-
-### SettlementMode
-
-String enum, 2 values.
-
-`flat`, `settled`
 
 ### PaginationMeta
 
@@ -487,7 +324,39 @@ String enum, 18 values.
 | `firstPossibleNotice` | string (date) · nullable |  | Earliest date notice can be given; null if not set. |
 | `hasVat` | boolean | yes |  |
 | `qrReference` | string · nullable |  | Swiss QR-bill reference for rent payments; null if none. |
-| `termination` | [ContractTerminationResponse](#contractterminationresponse) · nullable |  | Notice details; set only once notice has been given. |
-| `deposit` | [ContractDepositResponse](#contractdepositresponse) · nullable |  | Security deposit; null when no deposit is recorded. |
+| `termination` | object |  | Notice details; set only once notice has been given. |
+| `deposit` | object |  | Security deposit; null when no deposit is recorded. |
 | `persons` | [RelatedPersonResponse](#relatedpersonresponse)[] | yes | Persons linked to the contract (tenants and residents merged). |
-| `currentRent` | [ContractRentResponse](#contractrentresponse) · nullable |  | The rent version effective today; null if none is effective. |
+| `currentRent` | object |  | The rent version effective today; null if none is effective. |
+
+### ContractRentResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `starts` | string (date) | yes | Start of this rent version. |
+| `ends` | string (date) · nullable |  | End of this rent version; null for the open-ended current version. |
+| `netAmount` | string | yes | Net rent per billing cycle, as stored. Fixed two-decimal string. |
+| `grossAmount` | string | yes | Gross rent per billing cycle (net + ancillary). Fixed two-decimal string. |
+| `netAmountMonthly` | string | yes | Derived monthly net rent (`netAmount / billingCycle`). Fixed two-decimal string. |
+| `grossAmountMonthly` | string | yes | Derived monthly gross rent (`grossAmount / billingCycle`). Fixed two-decimal string. |
+| `billingCycle` | integer: `1` \| `3` \| `6` \| `12` | yes | Months per billing cycle. |
+| `hasVat` | boolean | yes |  |
+| `referenceInterestRate` | object |  | Reference interest rate this rent is based on, or null. |
+| `indexBase` | object |  | Inflation-index baseline this rent is anchored to, or null. |
+| `inflationIndex` | object |  | Inflation index this rent is based on, or null. |
+| `lastCostSettlement` | string · nullable |  | Last ancillary-cost settlement month, as `YYYY-MM`; null if never settled. |
+| `ancillaryExpenses` | [AncillaryExpenseResponse](#ancillaryexpenseresponse)[] | yes | Agreed ancillary-expense positions for this rent version. |
+
+### AncillaryExpenseResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Position label as configured on the account. |
+| `settlementMode` | [SettlementMode](#settlementmode) | yes |  |
+| `amount` | string · nullable |  | Fixed amount as a two-decimal string for `flat` positions; `null` for `settled` positions (those are collected via the gross/net difference). Sent as a string to preserve precision. |
+
+### SettlementMode
+
+String enum, 2 values.
+
+`flat`, `settled`

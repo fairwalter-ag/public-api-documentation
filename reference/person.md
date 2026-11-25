@@ -61,20 +61,14 @@ current `address`; the address history is available on the detail endpoint.
       "website": "string",
       "communicationChannel": "email",
       "dateOfBirth": "1980-05-12",
-      "maritalStatus": "married",
+      "maritalStatus": "string",
       "placeOfOrigin": "Luzern",
       "contactPersonName": "string",
       "secondContactPersonName": "string",
       "roles": [
         "tenant"
       ],
-      "address": {
-        "street": "string",
-        "houseNumber": "string",
-        "postcode": "string",
-        "city": "string",
-        "country": "string"
-      }
+      "address": "string"
     }
   ],
   "meta": {
@@ -194,20 +188,14 @@ Returns 404 when the person does not exist or is outside the token's scope.
   "website": "string",
   "communicationChannel": "email",
   "dateOfBirth": "1980-05-12",
-  "maritalStatus": "married",
+  "maritalStatus": "string",
   "placeOfOrigin": "Luzern",
   "contactPersonName": "string",
   "secondContactPersonName": "string",
   "roles": [
     "tenant"
   ],
-  "address": {
-    "street": "string",
-    "houseNumber": "string",
-    "postcode": "string",
-    "city": "string",
-    "country": "string"
-  }
+  "address": "string"
 }
 ```
 
@@ -229,12 +217,12 @@ Returns 404 when the person does not exist or is outside the token's scope.
 | `website` | string · nullable |  |  |
 | `communicationChannel` | [CommunicationChannel](#communicationchannel) | yes |  |
 | `dateOfBirth` | string (date) · nullable |  | Date of birth (natural persons only). Null otherwise. |
-| `maritalStatus` | [MaritalStatus](#maritalstatus) · nullable |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
+| `maritalStatus` | object |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
 | `placeOfOrigin` | string · nullable |  | Swiss place of origin / Heimatort (natural persons only). Null otherwise. |
 | `contactPersonName` | string · nullable |  | Contact person (legal persons only). Null otherwise. |
 | `secondContactPersonName` | string · nullable |  | Second contact person (legal persons only). Null otherwise. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles derived from the person's active contract relations. Empty when the person has no active tenancy, ownership, or residency. |
-| `address` | [AddressDto](#addressdto) · nullable |  | Current effective address, or null when the person has no address on record. |
+| `address` | object |  | Current effective address, or null when the person has no address on record. |
 
 ### ContactType
 
@@ -253,22 +241,6 @@ String enum, 3 values.
 String enum, 2 values.
 
 `email`, `letter`
-
-### MaritalStatus
-
-String enum, 4 values.
-
-`married`, `single`, `divorced`, `widowed`
-
-### AddressDto
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `street` | string | yes |  |
-| `houseNumber` | string | yes |  |
-| `postcode` | string | yes |  |
-| `city` | string | yes |  |
-| `country` | string | yes |  |
 
 ### PaginationMeta
 
@@ -313,12 +285,12 @@ String enum, 18 values.
 | `website` | string · nullable |  |  |
 | `communicationChannel` | [CommunicationChannel](#communicationchannel) | yes |  |
 | `dateOfBirth` | string (date) · nullable |  | Date of birth (natural persons only). Null otherwise. |
-| `maritalStatus` | [MaritalStatus](#maritalstatus) · nullable |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
+| `maritalStatus` | object |  | Marital status (natural persons only). Values: `married`, `single`, `divorced`, `widowed`. Null otherwise. |
 | `placeOfOrigin` | string · nullable |  | Swiss place of origin / Heimatort (natural persons only). Null otherwise. |
 | `contactPersonName` | string · nullable |  | Contact person (legal persons only). Null otherwise. |
 | `secondContactPersonName` | string · nullable |  | Second contact person (legal persons only). Null otherwise. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles derived from the person's active contract relations. Empty when the person has no active tenancy, ownership, or residency. |
-| `address` | [AddressDto](#addressdto) · nullable |  | Current effective address, or null when the person has no address on record. |
+| `address` | object |  | Current effective address, or null when the person has no address on record. |
 
 ### PersonAddressDto
 
