@@ -38,17 +38,21 @@ The OpenAPI 3 document behind this page is served at `/public-api/docs.json` —
 
 ## Authentication
 
-All `/public-api/v1` endpoints require a personal API token sent as a Bearer token in the `Authorization` header:
+All `/public-api/v1` endpoints require an API token of the account, or an OAuth grant (see below), sent as a Bearer token in the `Authorization` header:
 
 ```
 Authorization: Bearer fw_<your-token>
 ```
 
-Tokens are issued per user and start with the `fw_` prefix. Contact your Fairwalter administrator to obtain a token.
+The account owner creates tokens on the «Public API» integration page in Fairwalter. Each token starts with the `fw_` prefix, reads only the mandates chosen for it, and keeps working when the person who created it leaves.
 
 ### Using "Try it out"
 
 Click the **Authorize** button at the top of this page, paste your `fw_...` token (Swagger UI adds the `Bearer ` prefix automatically), then use the "Try it out" buttons on individual endpoints.
+
+### OAuth
+
+A user can instead connect an app with their own Fairwalter login (OAuth 2.1 with PKCE, scope `api`). Such a grant sees exactly what that user sees in the app. Its access token is sent the same way but has no `fw_` prefix.
 
 ## Resource model
 
