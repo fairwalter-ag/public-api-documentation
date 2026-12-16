@@ -2614,7 +2614,7 @@
                     "Object"
                 ],
                 "summary": "Get object details",
-                "description": "Returns a single rental object by id, including its type, dimensions, floor, EWID, and (for condo objects) ownership quota and voting right.\n\nUse `listObjects` for discovery when the id is unknown. The `buildingId` FK links back to `getBuilding`.",
+                "description": "Returns a single rental object by id, including its type, dimensions, floor, EWID, administrative dwelling number and (for condo objects) ownership quota and voting right.\n\nUse `listObjects` for discovery when the id is unknown. The `buildingId` FK links back to `getBuilding`.",
                 "operationId": "getObject",
                 "parameters": [
                     {
@@ -2702,7 +2702,7 @@
                     "Object"
                 ],
                 "summary": "List objects",
-                "description": "Returns rental objects under reachable buildings for the selected `{mode}`.\n\nObjects are the lowest level of the resource hierarchy (`Mandate \u2192 Property \u2192 Building \u2192 Object`). Each object carries a `buildingId` FK that resolves via `getBuilding`.\n\nScope with `filter[buildingId]`, `filter[propertyId]`, or `filter[mandateId]` to narrow the result set. Use `q` for free-text search across name, EWID, building name, and street.",
+                "description": "Returns rental objects under reachable buildings for the selected `{mode}`.\n\nObjects are the lowest level of the resource hierarchy (`Mandate \u2192 Property \u2192 Building \u2192 Object`). Each object carries a `buildingId` FK that resolves via `getBuilding`.\n\nScope with `filter[buildingId]`, `filter[propertyId]`, or `filter[mandateId]` to narrow the result set. Use `q` for free-text search across name, EWID, administrative dwelling number, building name, street and house number; every word must match one of them.",
                 "operationId": "listObjects",
                 "parameters": [
                     {
@@ -2731,7 +2731,7 @@
                     {
                         "name": "q",
                         "in": "query",
-                        "description": "Free-text search across: name, ewid, buildingName, street. Case-insensitive partial match; every word must match one of these fields (so \"Peter Berger\" matches first and last name in separate fields). Combine with filter[...] keys to narrow further.",
+                        "description": "Free-text search across: name, ewid, administrativeDwellingNumber, buildingName, street, houseNumber. Case-insensitive partial match; every word must match one of these fields (so \"Peter Berger\" matches first and last name in separate fields). Combine with filter[...] keys to narrow further.",
                         "schema": {
                             "type": "string",
                             "example": "Bahnhofstrasse"
@@ -8083,6 +8083,12 @@
                         "description": "Swiss federal dwelling identifier (EWID), unique within an EGID. Null when the object has no EWID on record.",
                         "type": "string",
                         "example": "001",
+                        "nullable": true
+                    },
+                    "administrativeDwellingNumber": {
+                        "description": "Administrative dwelling number assigned by the municipality so the dwellings of a building can be told apart (in the canton of Zurich the \u00abamtliche Wohnungsnummer\u00bb). Not the EWID and not the number on the door. Null when the object has none on record.",
+                        "type": "string",
+                        "example": "101",
                         "nullable": true
                     },
                     "quota": {

@@ -2443,13 +2443,13 @@ Returns rental objects under reachable buildings for the selected `{mode}`.
 
 Objects are the lowest level of the resource hierarchy (`Mandate → Property → Building → Object`). Each object carries a `buildingId` FK that resolves via `getBuilding`.
 
-Scope with `filter[buildingId]`, `filter[propertyId]`, or `filter[mandateId]` to narrow the result set. Use `q` for free-text search across name, EWID, building name, and street.
+Scope with `filter[buildingId]`, `filter[propertyId]`, or `filter[mandateId]` to narrow the result set. Use `q` for free-text search across name, EWID, administrative dwelling number, building name, street and house number; every word must match one of them.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
-| `q` | query | string |  | Free-text search across: name, ewid, buildingName, street. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
+| `q` | query | string |  | Free-text search across: name, ewid, administrativeDwellingNumber, buildingName, street, houseNumber. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
 | `filter[propertyId]` | query | integer |  | Restricts results to records belonging to the given property id. |
 | `filter[buildingId]` | query | integer |  | Restricts results to records belonging to the given building id. |
 | `filter[mandateId]` | query | integer |  | Restricts results to records belonging to the given mandate id. |
@@ -2458,7 +2458,7 @@ Scope with `filter[buildingId]`, `filter[propertyId]`, or `filter[mandateId]` to
 
 **List capabilities**
 
-- **Searchable (`q`):** name, ewid, buildingName, street
+- **Searchable (`q`):** name, ewid, administrativeDwellingNumber, buildingName, street, houseNumber
 - **Filterable:** `filter[propertyId]`, `filter[buildingId]`, `filter[mandateId]`
 - **Sortable:** `id`, `name`, `area` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
@@ -2488,6 +2488,7 @@ Scope with `filter[buildingId]`, `filter[propertyId]`, or `filter[mandateId]` to
       "volume": "215",
       "floor": 2,
       "ewid": "001",
+      "administrativeDwellingNumber": "101",
       "quota": 50,
       "hasVotingRight": true
     }
@@ -2566,7 +2567,7 @@ Returns the files attached to an object. Visible exactly when the object is visi
 
 **Get object details** — `getObject`
 
-Returns a single rental object by id, including its type, dimensions, floor, EWID, and (for condo objects) ownership quota and voting right.
+Returns a single rental object by id, including its type, dimensions, floor, EWID, administrative dwelling number and (for condo objects) ownership quota and voting right.
 
 Use `listObjects` for discovery when the id is unknown. The `buildingId` FK links back to `getBuilding`.
 
@@ -2598,6 +2599,7 @@ Use `listObjects` for discovery when the id is unknown. The `buildingId` FK link
   "volume": "215",
   "floor": 2,
   "ewid": "001",
+  "administrativeDwellingNumber": "101",
   "quota": 50,
   "hasVotingRight": true
 }
@@ -2618,6 +2620,7 @@ Use `listObjects` for discovery when the id is unknown. The `buildingId` FK link
 | `volume` | string | yes | Volume in m³ as a decimal string. Trailing zeros are trimmed. Sent as a string — never a float — to preserve precision. |
 | `floor` | integer | yes | Floor on which the object is located. Ground floor is 0; basement floors are negative. |
 | `ewid` | string · nullable |  | Swiss federal dwelling identifier (EWID), unique within an EGID. Null when the object has no EWID on record. |
+| `administrativeDwellingNumber` | string · nullable |  | Administrative dwelling number assigned by the municipality so the dwellings of a building can be told apart (in the canton of Zurich the «amtliche Wohnungsnummer»). Not the EWID and not the number on the door. Null when the object has none on record. |
 | `quota` | integer · nullable |  | Condominium ownership share. Set on condo objects; null for rental objects. |
 | `hasVotingRight` | boolean | yes | Whether the owner of this object holds a voting right at the condominium assembly. Meaningful for condo objects; defaults to false otherwise. |
 
