@@ -51,8 +51,8 @@ current `address`; the address history is available on the detail endpoint.
     {
       "id": 1,
       "contactType": "natural",
-      "name1": "Muster",
-      "name2": "Hans",
+      "name1": "Hans",
+      "name2": "Muster",
       "salutation": "unspecified",
       "email": "string",
       "phone": "string",
@@ -178,8 +178,8 @@ Returns 404 when the person does not exist or is outside the token's scope.
   ],
   "id": 1,
   "contactType": "natural",
-  "name1": "Muster",
-  "name2": "Hans",
+  "name1": "Hans",
+  "name2": "Muster",
   "salutation": "unspecified",
   "email": "string",
   "phone": "string",
@@ -207,8 +207,8 @@ Returns 404 when the person does not exist or is outside the token's scope.
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
 | `contactType` | [ContactType](#contacttype) | yes |  |
-| `name1` | string | yes | Family name (natural) or company name (legal). |
-| `name2` | string · nullable |  | Given name(s) (natural) or name addition (legal). Null when not applicable. |
+| `name1` | string | yes | First name (natural) or company name (legal). |
+| `name2` | string · nullable |  | Last name (natural) or name addition (legal). Null when not applicable. |
 | `salutation` | [Salutation](#salutation) | yes |  |
 | `email` | string · nullable |  |  |
 | `phone` | string · nullable |  |  |
@@ -275,8 +275,8 @@ String enum, 18 values.
 | `addresses` | [PersonAddressDto](#personaddressdto)[] | yes | Full address history, oldest first; the baseline address (no `effectiveFrom`) leads. Includes scheduled future address changes. |
 | `id` | integer | yes |  |
 | `contactType` | [ContactType](#contacttype) | yes |  |
-| `name1` | string | yes | Family name (natural) or company name (legal). |
-| `name2` | string · nullable |  | Given name(s) (natural) or name addition (legal). Null when not applicable. |
+| `name1` | string | yes | First name (natural) or company name (legal). |
+| `name2` | string · nullable |  | Last name (natural) or name addition (legal). Null when not applicable. |
 | `salutation` | [Salutation](#salutation) | yes |  |
 | `email` | string · nullable |  |  |
 | `phone` | string · nullable |  |  |

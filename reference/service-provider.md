@@ -151,8 +151,8 @@ Returns 404 when the provider does not exist or is outside the token's scope.
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
 | `contactType` | [ContactType](#contacttype) | yes |  |
-| `name1` | string | yes | Family name (natural) or company name (legal). |
-| `name2` | string · nullable |  | Given name(s) (natural) or name addition (legal). Null when not applicable. |
+| `name1` | string | yes | First name (natural) or company name (legal). |
+| `name2` | string · nullable |  | Last name (natural) or name addition (legal). Null when not applicable. |
 | `salutation` | [Salutation](#salutation) | yes |  |
 | `email` | string · nullable |  |  |
 | `phone` | string · nullable |  |  |

@@ -46,8 +46,8 @@ No filter keys are exposed (mandates are not scoped by any other resource); use 
   "data": [
     {
       "id": 1,
-      "name1": "Müller",
-      "name2": "Anna",
+      "name1": "Anna",
+      "name2": "Müller",
       "contactType": "natural",
       "type": "rent",
       "salutation": "unspecified",
@@ -159,8 +159,8 @@ Use `listMandates` for discovery when the id is unknown. The returned `type` det
 ```json
 {
   "id": 1,
-  "name1": "Müller",
-  "name2": "Anna",
+  "name1": "Anna",
+  "name2": "Müller",
   "contactType": "natural",
   "type": "rent",
   "salutation": "unspecified",
@@ -184,8 +184,8 @@ Use `listMandates` for discovery when the id is unknown. The returned `type` det
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | integer | yes |  |
-| `name1` | string | yes | Primary name. For a private contact this is the family name; for an organization this is the full legal name. |
-| `name2` | string · nullable |  | Secondary name. For a private contact this is the given name(s); for an organization this is the secondary line (e.g. department or c/o). Null when not applicable. |
+| `name1` | string | yes | Primary name. For a private contact this is the first name; for an organization this is the full legal name. |
+| `name2` | string · nullable |  | Secondary name. For a private contact this is the last name; for an organization this is the secondary line (e.g. department or c/o). Null when not applicable. |
 | `contactType` | [ContactType](#contacttype) | yes |  |
 | `type` | [MandateType](#mandatetype) | yes |  |
 | `salutation` | [Salutation](#salutation) | yes |  |

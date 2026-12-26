@@ -7949,14 +7949,14 @@
                         "type": "integer"
                     },
                     "name1": {
-                        "description": "Primary name. For a private contact this is the family name; for an organization this is the full legal name.",
+                        "description": "Primary name. For a private contact this is the first name; for an organization this is the full legal name.",
                         "type": "string",
-                        "example": "M\u00fcller"
+                        "example": "Anna"
                     },
                     "name2": {
-                        "description": "Secondary name. For a private contact this is the given name(s); for an organization this is the secondary line (e.g. department or c/o). Null when not applicable.",
+                        "description": "Secondary name. For a private contact this is the last name; for an organization this is the secondary line (e.g. department or c/o). Null when not applicable.",
                         "type": "string",
-                        "example": "Anna",
+                        "example": "M\u00fcller",
                         "nullable": true
                     },
                     "contactType": {
@@ -8428,14 +8428,14 @@
                         "$ref": "#/components/schemas/ContactType"
                     },
                     "name1": {
-                        "description": "Family name (natural) or company name (legal).",
+                        "description": "First name (natural) or company name (legal).",
                         "type": "string",
-                        "example": "Muster"
+                        "example": "Hans"
                     },
                     "name2": {
-                        "description": "Given name(s) (natural) or name addition (legal). Null when not applicable.",
+                        "description": "Last name (natural) or name addition (legal). Null when not applicable.",
                         "type": "string",
-                        "example": "Hans",
+                        "example": "Muster",
                         "nullable": true
                     },
                     "salutation": {
@@ -8549,14 +8549,14 @@
                         "$ref": "#/components/schemas/ContactType"
                     },
                     "name1": {
-                        "description": "Family name (natural) or company name (legal).",
+                        "description": "First name (natural) or company name (legal).",
                         "type": "string",
-                        "example": "Muster"
+                        "example": "Hans"
                     },
                     "name2": {
-                        "description": "Given name(s) (natural) or name addition (legal). Null when not applicable.",
+                        "description": "Last name (natural) or name addition (legal). Null when not applicable.",
                         "type": "string",
-                        "example": "Hans",
+                        "example": "Muster",
                         "nullable": true
                     },
                     "salutation": {
@@ -9028,12 +9028,12 @@
                         "$ref": "#/components/schemas/ContactType"
                     },
                     "name1": {
-                        "description": "Family name (natural) or company name (legal).",
+                        "description": "First name (natural) or company name (legal).",
                         "type": "string",
                         "example": "Muster Haustechnik AG"
                     },
                     "name2": {
-                        "description": "Given name(s) (natural) or name addition (legal). Null when not applicable.",
+                        "description": "Last name (natural) or name addition (legal). Null when not applicable.",
                         "type": "string",
                         "nullable": true
                     },
