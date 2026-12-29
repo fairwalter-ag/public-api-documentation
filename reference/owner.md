@@ -66,6 +66,7 @@ name.
       "persons": [
         {
           "personId": 123,
+          "personName": "Hans Muster",
           "roles": [
             "tenant"
           ],
@@ -97,14 +98,14 @@ Returns the files attached to a condo owner. Visible exactly when the owner is v
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -198,6 +199,7 @@ condo relation, or is outside the token's scope.
   "persons": [
     {
       "personId": 123,
+      "personName": "Hans Muster",
       "roles": [
         "tenant"
       ],
@@ -236,6 +238,7 @@ String enum, 3 values.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `personId` | integer | yes | FK to the person resource. Resolve via `getPerson`. |
+| `personName` | string | yes | Full name of the person; for a legal person the company name with its name addition. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles this person holds on the entry. `tenant`/`owner` = signatory, `resident` = occupant; a person can hold both. `tenant` appears on rent contracts, `owner` on condo owners. |
 | `isPrimary` | boolean | yes | True for the single primary signatory (primary `tenant`/`owner`). Always false for pure residents. |
 
@@ -261,9 +264,9 @@ String enum, 3 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 ### OwnerDetailApiResponse
 

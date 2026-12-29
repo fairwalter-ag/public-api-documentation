@@ -7,9 +7,11 @@
 - [README](README.md): authentication, resource model, modes, pagination, errors and the accounting contract.
 - [Account](reference/account.md): account endpoints and fields.
 - [Asset](reference/asset.md): asset endpoints and fields.
+- [BankAccount](reference/bank-account.md): bank-account endpoints and fields.
 - [Booking](reference/booking.md): booking endpoints and fields.
 - [Building](reference/building.md): building endpoints and fields.
 - [Contract](reference/contract.md): contract endpoints and fields.
+- [CreditorInvoice](reference/creditor-invoice.md): creditor-invoice endpoints and fields.
 - [Damage](reference/damage.md): damage endpoints and fields.
 - [DebitorInvoice](reference/debitor-invoice.md): debitor-invoice endpoints and fields.
 - [File](reference/file.md): file endpoints and fields.

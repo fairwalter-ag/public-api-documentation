@@ -91,12 +91,12 @@ is indistinguishable from one that does not exist. Use `downloadFile` for the bi
 
 ### FileOwnerType
 
-String enum, 9 values.
+String enum, 10 values.
 
-`property`, `building`, `object`, `damage`, `contract`, `owner`, `person`, `mandate`, `user`
+`property`, `building`, `object`, `damage`, `contract`, `owner`, `person`, `mandate`, `user`, `creditor_invoice`
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`

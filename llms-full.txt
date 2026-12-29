@@ -13,9 +13,11 @@ This repository is generated once a day from the live specification at [`https:/
 
 - [Account](reference/account.md)
 - [Asset](reference/asset.md)
+- [BankAccount](reference/bank-account.md)
 - [Booking](reference/booking.md)
 - [Building](reference/building.md)
 - [Contract](reference/contract.md)
+- [CreditorInvoice](reference/creditor-invoice.md)
 - [Damage](reference/damage.md)
 - [DebitorInvoice](reference/debitor-invoice.md)
 - [File](reference/file.md)
@@ -91,15 +93,17 @@ FiscalYear ──< OpeningBalance >── Account
 - **OpeningBalance** — an account's balance carried into a fiscal year (`fiscalYearId`, `accountId`, `propertyId`).
 - **Booking** — one journal entry (`debitAccountId`, `creditAccountId`, `propertyId`).
 - **DebitorInvoice** — an outgoing invoice (`contractId`, `objectId`, `propertyId`, `mandateId`), the document behind most rent bookings.
+- **BankAccount** — a property, owner or renewal-fund bank account. Not mode-scoped: one account can serve several properties, rent and condo alike. `properties` lists each linked property (`propertyId`) with the ledger account the bank is booked on there (`accountId`, `accountNumber`) and whether it is the property's default account. Suppliers', private and deposit accounts are not served.
+- **CreditorInvoice** — an incoming bill the properties pay. Its `positions` can belong to different properties and mandates, so a row carries lists: `mandateIds`, `propertyIds`, `objectIds`. The lists are empty while the invoice is not assigned to a property yet. Not mode-scoped.
 
 **Operations and access:**
 
 - **Damage** — a damage report (`objectId`, `buildingId`, `propertyId`, optional `serviceProviderId`).
 - **ServiceProvider** — a trade contractor. Not mode-scoped.
 - **User** — a property-management staff account, referenced by `managerId` on properties. Not mode-scoped.
-- **File** — documents, listed under their owner (`/properties/{id}/files`, `/contracts/{id}/files`, …) and fetched by id via `getFile` / `downloadFile`.
+- **File** — documents, listed under their owner (`/properties/{id}/files`, `/contracts/{id}/files`, `/creditor-invoices/{id}/files`, …) and fetched by id via `getFile` / `downloadFile`.
 
-Persons and mandates carry `name1` and `name2` (line 1 and line 2 of the name — company plus department, or last plus first name depending on `contactType`), not a single `name`. The one exception is the mandate sort key `sort=name`, which orders by `name1`.
+Persons and mandates carry `name1` and `name2` (line 1 and line 2 of the name — company plus department, or first plus last name depending on `contactType`), not a single `name`. The one exception is the mandate sort key `sort=name`, which orders by `name1`.
 
 Use `filter[*Id]` on list endpoints to traverse any of these edges. For example, `GET /public-api/v1/rent/objects?filter[propertyId]=42` returns every object under property 42.
 
@@ -110,7 +114,7 @@ Most paths include a `{mode}` segment that selects the business domain:
 - `rent` — rental-management data (`/public-api/v1/rent/...`).
 - `condo` — condominium-ownership data (`/public-api/v1/condo/...`).
 
-Mode constrains every related resource: a `rent` mandate only contains `rent` properties, buildings, and objects, and `{mode}/accounts` returns that mode's chart of accounts. `listMandates`, `listPersons`, `listServiceProviders` and `listUsers` carry no `{mode}` because they span both — mandates are the discriminator, so read `type` on a returned mandate to decide which mode to use for follow-up calls.
+Mode constrains every related resource: a `rent` mandate only contains `rent` properties, buildings, and objects, and `{mode}/accounts` returns that mode's chart of accounts. `listMandates`, `listPersons`, `listServiceProviders`, `listBankAccounts` and `listUsers` carry no `{mode}` because they span both — mandates are the discriminator, so read `type` on a returned mandate to decide which mode to use for follow-up calls. `listCreditorInvoices` carries no `{mode}` either: one invoice can span rent and condominium mandates.
 
 ## Query parameters
 
@@ -150,11 +154,11 @@ Most HTTP libraries encode query parameters for you; the problem is specific to 
 {"id": 1}
 ```
 
-This difference is deliberate — a single resource has no pagination to report. Detail responses also carry more fields than the list rows of the same resource.
+This difference is deliberate — a single resource has no pagination to report. Detail responses may also carry more fields than the list rows of the same resource.
 
 **Amounts** are strings, never JSON numbers: a fixed two decimal places, `.` as the decimal separator, no thousands separator, no currency symbol (`"1700.00"`, `"-4420.00"`). Parse them as a decimal type with invariant culture — a de-CH locale parser reads `.` as a thousands separator and will silently turn `1700.00` into `170000`. Never parse them as floats.
 
-All amounts are in **CHF**. Fairwalter is a single-currency product, so responses carry no `currency` field.
+All amounts are in **CHF**. Fairwalter is a single-currency product, so only invoices carry a `currency` field.
 
 **Dates** are `YYYY-MM-DD` strings. Date-only fields have no time component or timezone.
 
@@ -686,6 +690,168 @@ Use `listAssets` for discovery when the id is unknown. The `roomId` FK links bac
 | `total` | integer | yes |  |
 | `hasMore` | boolean | yes |  |
 
+# BankAccount
+
+| Method | Path | Operation | Summary |
+| --- | --- | --- | --- |
+| GET | `/public-api/v1/bank-accounts` | `listBankAccounts` | List bank accounts |
+| GET | `/public-api/v1/bank-accounts/{id}` | `getBankAccount` | Get bank account details |
+
+## GET /public-api/v1/bank-accounts
+
+**List bank accounts** — `listBankAccounts`
+
+Returns the property, owner and renewal-fund bank accounts linked to at least one
+property the calling token can reach, rent and condo in one list. `properties`
+names the ledger account per linked property and whether the bank account is that
+property's default. Filter with `filter[propertyId]`; search across label, IBAN,
+QR-IBAN and account holder with `q`.
+
+Suppliers' accounts, private accounts of tenants and owners, and deposit accounts
+are not served.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
+| `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
+| `q` | query | string |  | Free-text search across: label, iban, qrIban, accountHolderName. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
+| `filter[propertyId]` | query | integer |  | Restricts results to records belonging to the given property id. |
+| `sort` | query | string: `id` \| `-id` \| `label` \| `-label` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, label. |
+
+**List capabilities**
+
+- **Searchable (`q`):** label, iban, qrIban, accountHolderName
+- **Filterable:** `filter[propertyId]`
+- **Sortable:** `id`, `label` (prefix `-` for descending)
+- **Page size:** default `30`, maximum `100`
+
+**Response** — `200` returns a list envelope around [BankAccountApiResponse](#bankaccountapiresponse).
+
+| Status | Description |
+| --- | --- |
+| `200` | OK |
+| `400` | Invalid query parameters |
+| `401` | Missing or invalid token |
+| `403` | Token cannot access this resource |
+| `429` | Rate limit exceeded |
+
+**Example response**
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "type": "property",
+      "label": "Liegenschaftskonto Rosenberg",
+      "iban": "CH9300762011623852957",
+      "qrIban": "CH4431999123000889012",
+      "accountHolderName": "Muster Immobilien AG",
+      "accountHolderAddress": "string",
+      "properties": [
+        {
+          "propertyId": 7,
+          "accountId": 412,
+          "accountNumber": 1020,
+          "isDefault": true
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "limit": 30,
+      "offset": 0,
+      "total": 1,
+      "hasMore": false
+    }
+  }
+}
+```
+
+## GET /public-api/v1/bank-accounts/{id}
+
+**Get bank account details** — `getBankAccount`
+
+Returns a single bank account by id, in the same shape as a `listBankAccounts` row.
+Returns 404 when the account does not exist, is not linked to a property within the
+token's scope, or is a supplier's, private or deposit account.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes |  |
+
+**Response** — `200` returns [BankAccountApiResponse](#bankaccountapiresponse).
+
+| Status | Description |
+| --- | --- |
+| `200` | OK |
+| `401` | Missing or invalid token |
+| `403` | Token cannot access this resource |
+| `404` | Bank account not found |
+| `429` | Rate limit exceeded |
+
+**Example response**
+
+```json
+{
+  "id": 1,
+  "type": "property",
+  "label": "Liegenschaftskonto Rosenberg",
+  "iban": "CH9300762011623852957",
+  "qrIban": "CH4431999123000889012",
+  "accountHolderName": "Muster Immobilien AG",
+  "accountHolderAddress": "string",
+  "properties": [
+    {
+      "propertyId": 7,
+      "accountId": 412,
+      "accountNumber": 1020,
+      "isDefault": true
+    }
+  ]
+}
+```
+
+## Schemas
+
+### BankAccountApiResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `type` | [BankAccountType](#bankaccounttype) | yes |  |
+| `label` | string | yes |  |
+| `iban` | string · nullable |  | IBAN without spaces. Null when none is recorded. |
+| `qrIban` | string · nullable |  | QR-IBAN without spaces, used on QR bills. Null when none is recorded. |
+| `accountHolderName` | string · nullable |  | Name of the account holder. Null when none is recorded. |
+| `accountHolderAddress` | object |  | Address of the account holder. Null when none is recorded. |
+| `properties` | [BankAccountPropertyResponse](#bankaccountpropertyresponse)[] | yes | Properties the account is linked to, limited to those the token can reach, ordered by `propertyId`. |
+
+### BankAccountType
+
+String enum, 3 values.
+
+`property`, `owner`, `renewal_fund`
+
+### BankAccountPropertyResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `propertyId` | integer | yes | FK to the linked property. Resolve via `getProperty`. |
+| `accountId` | integer | yes | FK to the ledger account the bank account is booked on in this property's books. Resolve via `getAccount`. |
+| `accountNumber` | integer | yes | Number of that ledger account. |
+| `isDefault` | boolean | yes | Whether this is the property's default account, the one its invoices are addressed to unless an object has its own. |
+
+### PaginationMeta
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer | yes |  |
+| `offset` | integer | yes |  |
+| `total` | integer | yes |  |
+| `hasMore` | boolean | yes |  |
+
 # Booking
 
 | Method | Path | Operation | Summary |
@@ -924,7 +1090,7 @@ Returns the files attached to a building. Visible exactly when the building is v
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 | `mode` | path | string: `rent` \| `condo` | yes | Business domain for the request. Use `rent` for rental-management data, `condo` for condominium-ownership data. The selected mode constrains every related resource. |
@@ -932,7 +1098,7 @@ Returns the files attached to a building. Visible exactly when the building is v
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -1049,9 +1215,9 @@ Use `listBuildings` for discovery when the id is unknown. The `propertyId` FK li
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 # Contract
 
@@ -1134,6 +1300,7 @@ Narrow with `filter[status]`, `filter[isVacancy]`, `filter[mainContractId]`,
       "persons": [
         {
           "personId": 123,
+          "personName": "Hans Muster",
           "roles": [
             "tenant"
           ],
@@ -1165,14 +1332,14 @@ Returns the files attached to a rent contract. Visible exactly when the contract
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -1285,6 +1452,7 @@ contract, or is outside the token's scope.
   "persons": [
     {
       "personId": 123,
+      "personName": "Hans Muster",
       "roles": [
         "tenant"
       ],
@@ -1331,6 +1499,7 @@ String enum, 4 values.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `personId` | integer | yes | FK to the person resource. Resolve via `getPerson`. |
+| `personName` | string | yes | Full name of the person; for a legal person the company name with its name addition. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles this person holds on the entry. `tenant`/`owner` = signatory, `resident` = occupant; a person can hold both. `tenant` appears on rent contracts, `owner` on condo owners. |
 | `isPrimary` | boolean | yes | True for the single primary signatory (primary `tenant`/`owner`). Always false for pure residents. |
 
@@ -1356,9 +1525,9 @@ String enum, 4 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 ### ContractDetailApiResponse
 
@@ -1415,6 +1584,302 @@ String enum, 18 values.
 String enum, 2 values.
 
 `flat`, `settled`
+
+# CreditorInvoice
+
+| Method | Path | Operation | Summary |
+| --- | --- | --- | --- |
+| GET | `/public-api/v1/creditor-invoices` | `listCreditorInvoices` | List creditor invoices |
+| GET | `/public-api/v1/creditor-invoices/{id}/files` | `listCreditorInvoiceFiles` | List files of a creditor invoice |
+| GET | `/public-api/v1/creditor-invoices/{id}` | `getCreditorInvoice` | Get creditor invoice details |
+
+## GET /public-api/v1/creditor-invoices
+
+**List creditor invoices** — `listCreditorInvoices`
+
+Returns the creditor invoices (bills the properties receive) the token may see, for
+rent and condominium mandates in one list. An invoice can span several mandates: it is
+returned only when the token reaches all of them. An invoice not assigned to a property
+yet belongs to no mandate and is returned to every token of the account. Credit notes
+are never returned. The inline `positions` are on the detail endpoint.
+
+`filter[mandateId]`, `filter[propertyId]` and `filter[objectId]` match an invoice when
+any of its positions matches; `filter[reference]` matches the whole number.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
+| `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
+| `q` | query | string |  | Free-text search across: reference, label, creditorName, bankAccountOwnerName. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
+| `filter[mandateId]` | query | integer |  | Restricts results to records belonging to the given mandate id. |
+| `filter[propertyId]` | query | integer |  | Restricts results to records belonging to the given property id. |
+| `filter[objectId]` | query | integer |  | Restricts results to records belonging to the given object id. |
+| `filter[creditorBankAccountId]` | query | integer |  | Restricts results to records belonging to the given creditorBankAccount id. |
+| `filter[reference]` | query | string |  | Restricts results to records matching the given reference. |
+| `filter[status]` | query | string: `pending` \| `to_process` \| `ready_for_payment` \| `payment_order_created` \| `payment_mismatch` \| `paid` |  | Restricts results to records matching the given status. |
+| `filter[invoiceDateFrom]` | query | string (date) |  | Lower (inclusive) bound: only records whose invoiceDate is on or after this value. |
+| `filter[invoiceDateTo]` | query | string (date) |  | Upper (inclusive) bound: only records whose invoiceDate is on or before this value. |
+| `filter[dueDateFrom]` | query | string (date) |  | Lower (inclusive) bound: only records whose dueDate is on or after this value. |
+| `filter[dueDateTo]` | query | string (date) |  | Upper (inclusive) bound: only records whose dueDate is on or before this value. |
+| `sort` | query | string: `id` \| `-id` \| `invoiceDate` \| `-invoiceDate` \| `dueDate` \| `-dueDate` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, invoiceDate, dueDate. |
+
+**List capabilities**
+
+- **Searchable (`q`):** reference, label, creditorName, bankAccountOwnerName
+- **Filterable:** `filter[mandateId]`, `filter[propertyId]`, `filter[objectId]`, `filter[creditorBankAccountId]`, `filter[reference]`, `filter[status]` (`pending`, `to_process`, `ready_for_payment`, `payment_order_created`, `payment_mismatch`, `paid`), `filter[invoiceDateFrom]`, `filter[invoiceDateTo]`, `filter[dueDateFrom]`, `filter[dueDateTo]`
+- **Sortable:** `id`, `invoiceDate`, `dueDate` (prefix `-` for descending)
+- **Page size:** default `30`, maximum `100`
+
+**Response** — `200` returns a list envelope around [CreditorInvoiceApiResponse](#creditorinvoiceapiresponse).
+
+| Status | Description |
+| --- | --- |
+| `200` | OK |
+| `400` | Invalid query parameters |
+| `401` | Missing or invalid token |
+| `403` | Token cannot access this resource |
+| `429` | Rate limit exceeded |
+
+**Example response**
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "creditorBankAccountId": 91,
+      "mandateIds": [
+        3
+      ],
+      "propertyIds": [
+        7
+      ],
+      "objectIds": [
+        789
+      ],
+      "reference": "K100234",
+      "label": "Dachreparatur",
+      "creditorName": "Dachdecker Huber AG",
+      "status": "pending",
+      "invoiceDate": "2026-05-20",
+      "dueDate": "2026-06-19",
+      "currency": "CHF",
+      "amount": "1700.00"
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "limit": 30,
+      "offset": 0,
+      "total": 1,
+      "hasMore": false
+    }
+  }
+}
+```
+
+## GET /public-api/v1/creditor-invoices/{id}/files
+
+**List files of a creditor invoice** — `listCreditorInvoiceFiles`
+
+Returns the uploaded receipt of a creditor invoice. Empty for an invoice Fairwalter created itself, such as a settlement or an administration fee. Visible exactly when the invoice is visible via `getCreditorInvoice`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
+| `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
+| `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
+| `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
+| `id` | path | integer | yes |  |
+
+**List capabilities**
+
+- **Searchable (`q`):** name
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
+- **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
+- **Page size:** default `30`, maximum `100`
+
+**Response** — `200` returns a list envelope around [FileApiResponse](#fileapiresponse).
+
+| Status | Description |
+| --- | --- |
+| `200` | OK |
+| `400` | Invalid query parameters |
+| `401` | Missing or invalid token |
+| `403` | Token cannot access this resource |
+| `404` | Parent resource not found |
+| `429` | Rate limit exceeded |
+
+**Example response**
+
+```json
+{
+  "data": [
+    {
+      "id": 4711,
+      "name": "Hausordnung.pdf",
+      "category": "finance",
+      "mimeType": "application/pdf",
+      "fileSize": 184320,
+      "uploadedAt": "2026-03-14T09:12:00+01:00"
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "limit": 30,
+      "offset": 0,
+      "total": 1,
+      "hasMore": false
+    }
+  }
+}
+```
+
+## GET /public-api/v1/creditor-invoices/{id}
+
+**Get creditor invoice details** — `getCreditorInvoice`
+
+Returns a single creditor invoice by id, including its inline `positions` with their
+assignment and, once the invoice is approved, the account each one is booked on.
+Returns 404 when the invoice does not exist, is a credit note, or has a position in a
+mandate outside the token's scope.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes |  |
+
+**Response** — `200` returns [CreditorInvoiceDetailApiResponse](#creditorinvoicedetailapiresponse).
+
+| Status | Description |
+| --- | --- |
+| `200` | OK |
+| `401` | Missing or invalid token |
+| `403` | Token cannot access this resource |
+| `404` | Creditor invoice not found |
+| `429` | Rate limit exceeded |
+
+**Example response**
+
+```json
+{
+  "id": 1,
+  "creditorBankAccountId": 91,
+  "mandateIds": [
+    3
+  ],
+  "propertyIds": [
+    7
+  ],
+  "objectIds": [
+    789
+  ],
+  "reference": "K100234",
+  "label": "Dachreparatur",
+  "creditorName": "Dachdecker Huber AG",
+  "status": "pending",
+  "invoiceDate": "2026-05-20",
+  "dueDate": "2026-06-19",
+  "currency": "CHF",
+  "amount": "1700.00",
+  "positions": [
+    {
+      "id": 1,
+      "mandateId": 3,
+      "propertyId": 7,
+      "objectId": 789,
+      "accountId": 412,
+      "accountNumber": 4020,
+      "label": "Reparatur Dachfenster",
+      "amount": "1500.00"
+    }
+  ]
+}
+```
+
+## Schemas
+
+### CreditorInvoiceApiResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `creditorBankAccountId` | integer · nullable |  | Id of the bank account the invoice is paid to: the stable key of a creditor. Null while the creditor is not recorded. |
+| `mandateIds` | integer[] | yes | Mandates the positions belong to, ascending. Empty while the invoice is not assigned to a property. Resolve via `getMandate`. |
+| `propertyIds` | integer[] | yes | Properties the positions are assigned to, ascending. Empty while the invoice is not assigned. Resolve via `getProperty`. |
+| `objectIds` | integer[] | yes | Objects the positions are assigned to, ascending. Empty when no position names an object. Resolve via `getObject`. |
+| `reference` | string | yes | Fairwalter's number of the invoice, the same as `reference` on its bookings. |
+| `label` | string | yes | Human-readable invoice label. |
+| `creditorName` | string · nullable |  | Owner of the creditor's bank account, or the name read from the invoice when the account has none. Null when neither is known. |
+| `status` | [CreditorInvoiceStatus](#creditorinvoicestatus) | yes |  |
+| `invoiceDate` | string (date) · nullable |  | Null until recorded. |
+| `dueDate` | string (date) · nullable |  | Null until recorded. |
+| `currency` | string | yes |  |
+| `amount` | string | yes | Invoice total including VAT as a fixed two-decimal string. Sent as a string — never a float — to preserve precision. |
+
+### CreditorInvoiceStatus
+
+String enum, 6 values.
+
+`pending`, `to_process`, `ready_for_payment`, `payment_order_created`, `payment_mismatch`, `paid`
+
+### PaginationMeta
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer | yes |  |
+| `offset` | integer | yes |  |
+| `total` | integer | yes |  |
+| `hasMore` | boolean | yes |  |
+
+### FileApiResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer | yes | Resolve metadata via `getFile` and the binary via `downloadFile`. |
+| `name` | string | yes | File name as uploaded. |
+| `category` | [FileCategory](#filecategory) | yes |  |
+| `mimeType` | string | yes | Stored content type. |
+| `fileSize` | integer | yes | Size in bytes. |
+| `uploadedAt` | string (date-time) | yes | When the file was uploaded, ISO 8601. |
+
+### FileCategory
+
+String enum, 19 values.
+
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
+
+### CreditorInvoiceDetailApiResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `creditorBankAccountId` | integer · nullable |  | Id of the bank account the invoice is paid to: the stable key of a creditor. Null while the creditor is not recorded. |
+| `mandateIds` | integer[] | yes | Mandates the positions belong to, ascending. Empty while the invoice is not assigned to a property. Resolve via `getMandate`. |
+| `propertyIds` | integer[] | yes | Properties the positions are assigned to, ascending. Empty while the invoice is not assigned. Resolve via `getProperty`. |
+| `objectIds` | integer[] | yes | Objects the positions are assigned to, ascending. Empty when no position names an object. Resolve via `getObject`. |
+| `reference` | string | yes | Fairwalter's number of the invoice, the same as `reference` on its bookings. |
+| `label` | string | yes | Human-readable invoice label. |
+| `creditorName` | string · nullable |  | Owner of the creditor's bank account, or the name read from the invoice when the account has none. Null when neither is known. |
+| `status` | [CreditorInvoiceStatus](#creditorinvoicestatus) | yes |  |
+| `invoiceDate` | string (date) · nullable |  | Null until recorded. |
+| `dueDate` | string (date) · nullable |  | Null until recorded. |
+| `currency` | string | yes |  |
+| `amount` | string | yes | Invoice total including VAT as a fixed two-decimal string. Sent as a string — never a float — to preserve precision. |
+| `positions` | [CreditorInvoicePositionResponse](#creditorinvoicepositionresponse)[] | yes | Invoice line items. A VAT position of zero is left out. |
+
+### CreditorInvoicePositionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `mandateId` | integer · nullable |  | Mandate of the property. Null while the position is not assigned. |
+| `propertyId` | integer · nullable |  | Null while the position is not assigned. Resolve via `getProperty`. |
+| `objectId` | integer · nullable |  | Null when the position names no object. Resolve via `getObject`. |
+| `accountId` | integer · nullable |  | Account the position is booked on, never the creditors account it is booked against. Null until the invoice is approved. Resolve via `getAccount`. |
+| `accountNumber` | integer · nullable |  | Number of that account. |
+| `label` | string | yes | Line-item label. |
+| `amount` | string | yes | Line-item amount as a fixed two-decimal string. Sent as a string — never a float — to preserve precision. |
 
 # Damage
 
@@ -1508,7 +1973,7 @@ Returns the files attached to a damage. Visible exactly when the damage is visib
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 | `mode` | path | string: `rent` \| `condo` | yes | Business domain for the request. Use `rent` for rental-management data, `condo` for condominium-ownership data. The selected mode constrains every related resource. |
@@ -1516,7 +1981,7 @@ Returns the files attached to a damage. Visible exactly when the damage is visib
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -1648,9 +2113,9 @@ String enum, 6 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 # DebitorInvoice
 
@@ -2025,15 +2490,15 @@ is indistinguishable from one that does not exist. Use `downloadFile` for the bi
 
 ### FileOwnerType
 
-String enum, 9 values.
+String enum, 10 values.
 
-`property`, `building`, `object`, `damage`, `contract`, `owner`, `person`, `mandate`, `user`
+`property`, `building`, `object`, `damage`, `contract`, `owner`, `person`, `mandate`, `user`, `creditor_invoice`
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 # FiscalYear
 
@@ -2264,14 +2729,14 @@ Returns the files attached to a mandate. Visible exactly when the mandate is vis
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -2423,9 +2888,9 @@ String enum, 3 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 # Object
 
@@ -2515,7 +2980,7 @@ Returns the files attached to an object. Visible exactly when the object is visi
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 | `mode` | path | string: `rent` \| `condo` | yes | Business domain for the request. Use `rent` for rental-management data, `condo` for condominium-ownership data. The selected mode constrains every related resource. |
@@ -2523,7 +2988,7 @@ Returns the files attached to an object. Visible exactly when the object is visi
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -2652,9 +3117,9 @@ String enum, 41 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 # OpeningBalance
 
@@ -2849,6 +3314,7 @@ name.
       "persons": [
         {
           "personId": 123,
+          "personName": "Hans Muster",
           "roles": [
             "tenant"
           ],
@@ -2880,14 +3346,14 @@ Returns the files attached to a condo owner. Visible exactly when the owner is v
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -2981,6 +3447,7 @@ condo relation, or is outside the token's scope.
   "persons": [
     {
       "personId": 123,
+      "personName": "Hans Muster",
       "roles": [
         "tenant"
       ],
@@ -3019,6 +3486,7 @@ String enum, 3 values.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `personId` | integer | yes | FK to the person resource. Resolve via `getPerson`. |
+| `personName` | string | yes | Full name of the person; for a legal person the company name with its name addition. |
 | `roles` | string: `tenant` \| `owner` \| `resident`[] | yes | Roles this person holds on the entry. `tenant`/`owner` = signatory, `resident` = occupant; a person can hold both. `tenant` appears on rent contracts, `owner` on condo owners. |
 | `isPrimary` | boolean | yes | True for the single primary signatory (primary `tenant`/`owner`). Always false for pure residents. |
 
@@ -3044,9 +3512,9 @@ String enum, 3 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 ### OwnerDetailApiResponse
 
@@ -3184,14 +3652,14 @@ Returns the files attached to a person. Visible exactly when the person itself i
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -3355,9 +3823,9 @@ String enum, 2 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 ### PersonDetailApiResponse
 
@@ -3481,7 +3949,7 @@ Use `getFile` for a file's owners and `downloadFile` for its binary.
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 | `mode` | path | string: `rent` \| `condo` | yes | Business domain for the request. Use `rent` for rental-management data, `condo` for condominium-ownership data. The selected mode constrains every related resource. |
@@ -3489,7 +3957,7 @@ Use `getFile` for a file's owners and `downloadFile` for its binary.
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -3614,9 +4082,9 @@ String enum, 249 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`
 
 # Room
 
@@ -4040,14 +4508,14 @@ Returns the files attached to a user. The only `category` a user file can have i
 | `limit` | query | integer |  | Maximum number of items to return. limit=0 is accepted and silently treated as 1. Values above the maximum are capped to it. Default `30`. Maximum `100`. |
 | `offset` | query | integer |  | Number of items to skip. Use with limit for pagination. Default `0`. |
 | `q` | query | string |  | Free-text search across: name. Case-insensitive partial match; every word must match one of these fields (so "Peter Berger" matches first and last name in separate fields). Combine with filter[...] keys to narrow further. |
-| `filter[category]` | query | string enum (18 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`. |
+| `filter[category]` | query | string enum (19 values) |  | Restricts results to records matching the given category. One of: `finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`. |
 | `sort` | query | string: `id` \| `-id` \| `name` \| `-name` \| `uploadedAt` \| `-uploadedAt` \| `fileSize` \| `-fileSize` |  | Sort field. Prefix with `-` for descending order (e.g. `-id`). Allowed: id, name, uploadedAt, fileSize. |
 | `id` | path | integer | yes |  |
 
 **List capabilities**
 
 - **Searchable (`q`):** name
-- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`)
+- **Filterable:** `filter[category]` (`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`)
 - **Sortable:** `id`, `name`, `uploadedAt`, `fileSize` (prefix `-` for descending)
 - **Page size:** default `30`, maximum `100`
 
@@ -4189,6 +4657,6 @@ String enum, 3 values.
 
 ### FileCategory
 
-String enum, 18 values.
+String enum, 19 values.
 
-`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`
+`finance`, `contracts`, `correspondence`, `protocol`, `personal_information`, `state_documents`, `repairs_and_damage`, `pictures`, `various`, `rules_and_regulations`, `locking_schedule`, `plan`, `service_contracts`, `insurance`, `offer`, `condominium_protocol`, `condominium_meeting`, `profile_image`, `receipt`

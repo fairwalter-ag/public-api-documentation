@@ -13,9 +13,11 @@ This repository is generated once a day from the live specification at [`https:/
 
 - [Account](reference/account.md)
 - [Asset](reference/asset.md)
+- [BankAccount](reference/bank-account.md)
 - [Booking](reference/booking.md)
 - [Building](reference/building.md)
 - [Contract](reference/contract.md)
+- [CreditorInvoice](reference/creditor-invoice.md)
 - [Damage](reference/damage.md)
 - [DebitorInvoice](reference/debitor-invoice.md)
 - [File](reference/file.md)
@@ -91,15 +93,17 @@ FiscalYear ──< OpeningBalance >── Account
 - **OpeningBalance** — an account's balance carried into a fiscal year (`fiscalYearId`, `accountId`, `propertyId`).
 - **Booking** — one journal entry (`debitAccountId`, `creditAccountId`, `propertyId`).
 - **DebitorInvoice** — an outgoing invoice (`contractId`, `objectId`, `propertyId`, `mandateId`), the document behind most rent bookings.
+- **BankAccount** — a property, owner or renewal-fund bank account. Not mode-scoped: one account can serve several properties, rent and condo alike. `properties` lists each linked property (`propertyId`) with the ledger account the bank is booked on there (`accountId`, `accountNumber`) and whether it is the property's default account. Suppliers', private and deposit accounts are not served.
+- **CreditorInvoice** — an incoming bill the properties pay. Its `positions` can belong to different properties and mandates, so a row carries lists: `mandateIds`, `propertyIds`, `objectIds`. The lists are empty while the invoice is not assigned to a property yet. Not mode-scoped.
 
 **Operations and access:**
 
 - **Damage** — a damage report (`objectId`, `buildingId`, `propertyId`, optional `serviceProviderId`).
 - **ServiceProvider** — a trade contractor. Not mode-scoped.
 - **User** — a property-management staff account, referenced by `managerId` on properties. Not mode-scoped.
-- **File** — documents, listed under their owner (`/properties/{id}/files`, `/contracts/{id}/files`, …) and fetched by id via `getFile` / `downloadFile`.
+- **File** — documents, listed under their owner (`/properties/{id}/files`, `/contracts/{id}/files`, `/creditor-invoices/{id}/files`, …) and fetched by id via `getFile` / `downloadFile`.
 
-Persons and mandates carry `name1` and `name2` (line 1 and line 2 of the name — company plus department, or last plus first name depending on `contactType`), not a single `name`. The one exception is the mandate sort key `sort=name`, which orders by `name1`.
+Persons and mandates carry `name1` and `name2` (line 1 and line 2 of the name — company plus department, or first plus last name depending on `contactType`), not a single `name`. The one exception is the mandate sort key `sort=name`, which orders by `name1`.
 
 Use `filter[*Id]` on list endpoints to traverse any of these edges. For example, `GET /public-api/v1/rent/objects?filter[propertyId]=42` returns every object under property 42.
 
@@ -110,7 +114,7 @@ Most paths include a `{mode}` segment that selects the business domain:
 - `rent` — rental-management data (`/public-api/v1/rent/...`).
 - `condo` — condominium-ownership data (`/public-api/v1/condo/...`).
 
-Mode constrains every related resource: a `rent` mandate only contains `rent` properties, buildings, and objects, and `{mode}/accounts` returns that mode's chart of accounts. `listMandates`, `listPersons`, `listServiceProviders` and `listUsers` carry no `{mode}` because they span both — mandates are the discriminator, so read `type` on a returned mandate to decide which mode to use for follow-up calls.
+Mode constrains every related resource: a `rent` mandate only contains `rent` properties, buildings, and objects, and `{mode}/accounts` returns that mode's chart of accounts. `listMandates`, `listPersons`, `listServiceProviders`, `listBankAccounts` and `listUsers` carry no `{mode}` because they span both — mandates are the discriminator, so read `type` on a returned mandate to decide which mode to use for follow-up calls. `listCreditorInvoices` carries no `{mode}` either: one invoice can span rent and condominium mandates.
 
 ## Query parameters
 
@@ -150,11 +154,11 @@ Most HTTP libraries encode query parameters for you; the problem is specific to 
 {"id": 1}
 ```
 
-This difference is deliberate — a single resource has no pagination to report. Detail responses also carry more fields than the list rows of the same resource.
+This difference is deliberate — a single resource has no pagination to report. Detail responses may also carry more fields than the list rows of the same resource.
 
 **Amounts** are strings, never JSON numbers: a fixed two decimal places, `.` as the decimal separator, no thousands separator, no currency symbol (`"1700.00"`, `"-4420.00"`). Parse them as a decimal type with invariant culture — a de-CH locale parser reads `.` as a thousands separator and will silently turn `1700.00` into `170000`. Never parse them as floats.
 
-All amounts are in **CHF**. Fairwalter is a single-currency product, so responses carry no `currency` field.
+All amounts are in **CHF**. Fairwalter is a single-currency product, so only invoices carry a `currency` field.
 
 **Dates** are `YYYY-MM-DD` strings. Date-only fields have no time component or timezone.
 
